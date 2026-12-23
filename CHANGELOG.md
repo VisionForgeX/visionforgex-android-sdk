@@ -2,6 +2,13 @@
 
 ## 1.4.0 (unreleased)
 
+- **Ad revenue to Google Ads, Meta and TikTok without an attribution tool** (off unless the platform says so,
+  PROTOCOL.md `mmp`, `adid`): each impression's revenue to Google Analytics for Firebase as `ad_impression` (for Google
+  Ads), to the Facebook SDK as `AdImpression`, and to the TikTok Business SDK, when the app has them (found by name, as
+  AppsFlyer and Adjust are). For the platform's own sending to Meta and TikTok, the events carry the device's
+  advertising ID where the user allows it (`AdIdRules`: never for children or under-age users, with limited ad
+  tracking, or without TCF purpose 1 consent where the GDPR applies).
+
 - **Shared pacing with the app's web pages** (off unless the platform's settings carry `"web": {"pace": true}`,
   PROTOCOL.md): `VisionForgeX.attachWebView(webView)` (and `detachWebView`) gives the pages a WebView shows a bridge,
   `window.VisionForgeXApp`. A page running the VisionForgeX tag with In-app shared pacing on then asks before its

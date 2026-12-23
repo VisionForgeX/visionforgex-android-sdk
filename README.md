@@ -161,6 +161,13 @@ A "Remove ads" button of your own can open the same offer: `VisionForgeX.showPas
 nothing to offer now). `VisionForgeX.isAdFree()` says whether a pass lasts; `clearAdFree()` ends one (a refund).
 Rewarded ads are never removed, so a pass never stops a reward the user asks for.
 
+## Ad revenue to Google Ads, Meta and TikTok (1.4.0)
+
+Nothing to code: switched on per app on apps.visionforgex.com. Each impression's revenue goes to Google Analytics for
+Firebase as `ad_impression` (link Firebase to Google Ads), to the Facebook SDK as `AdImpression`, and to the TikTok
+Business SDK, when the app has them; or VisionForgeX sends it to Meta and TikTok itself, with the device's advertising
+ID where the user allows it (declare "Device or other IDs" in Google Play's data safety form).
+
 ## Web pages in the app (1.4.0)
 
 If the app shows a website's pages in a WebView and that website runs the VisionForgeX tag, the two can share
