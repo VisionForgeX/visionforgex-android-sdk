@@ -55,6 +55,7 @@ public object VisionForgeX {
         val app = context.applicationContext as Application
         val s = Sdk(app, appKey.trim(), options, engine)
         sdk = s
+        takePendingWeb(s)
         s.addListener { st ->
             if (st.ready) markReady()
             listener?.onReady(st)
@@ -154,6 +155,23 @@ public object VisionForgeX {
     /** Sends the events waiting now (they are sent by themselves too). */
     @JvmStatic public fun flush() { sdk?.flushNow() }
 
+    /**
+     * Shared pacing with the web pages this WebView shows (SDK 1.4.0; off unless the platform switches it on for the
+     * app). Pages running the VisionForgeX tag with In-app shared pacing on then wait for the app's gap between
+     * full-screen ads, never show one over the app's, and stop during an ad-free pass, and their interstitials count as
+     * the app's last full-screen ad. Call it once per WebView, before it loads its first page, from the main thread;
+     * before [initialize] is fine. The page sees `window.VisionForgeXApp`, which only answers pacing questions.
+     */
+    @JvmStatic public fun attachWebView(webView: android.webkit.WebView) {
+        main.post { val s = sdk; if (s != null) s.attachWeb(webView) else pendingWeb.add(java.lang.ref.WeakReference(webView)) }
+    }
+    /** Stops sharing pacing with this WebView (from the next page it loads). */
+    @JvmStatic public fun detachWebView(webView: android.webkit.WebView) {
+        main.post { pendingWeb.removeAll { it.get() == null || it.get() === webView }; sdk?.detachWeb(webView) }
+    }
+    private val pendingWeb = ArrayList<java.lang.ref.WeakReference<android.webkit.WebView>>()
+    internal fun takePendingWeb(s: Sdk) { main.post { val l = pendingWeb.mapNotNull { it.get() }; pendingWeb.clear(); l.forEach { s.attachWeb(it) } } }
+
     // ---------------------------------------------------------------- inside
 
     internal fun whenReady(f: () -> Unit) { main.post { if (ready) f() else waiting.add(f) } }
@@ -166,8 +184,8 @@ public object VisionForgeX {
     }
 
     /** Tests only: forget everything. */
-    internal fun resetForTests() { sdk = null; ready = false; waiting.clear() }
-    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; s.addListener { if (it.ready) markReady() }; s.start(current) }
+    internal fun resetForTests() { sdk = null; ready = false; waiting.clear(); pendingWeb.clear() }
+    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); s.addListener { if (it.ready) markReady() }; s.start(current) }
 
     // an app has one of the two (vfx-ads-nextgen or vfx-ads): Google's two SDKs cannot sit in one app
     private val ENGINES = listOf("com.visionforgex.ads.nextgen.NextGenEngine", "com.visionforgex.ads.gma.GmaEngine")

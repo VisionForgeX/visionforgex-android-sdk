@@ -2,6 +2,13 @@
 
 ## 1.4.0 (unreleased)
 
+- **Shared pacing with the app's web pages** (off unless the platform's settings carry `"web": {"pace": true}`,
+  PROTOCOL.md): `VisionForgeX.attachWebView(webView)` (and `detachWebView`) gives the pages a WebView shows a bridge,
+  `window.VisionForgeXApp`. A page running the VisionForgeX tag with In-app shared pacing on then asks before its
+  interstitial and says when one was seen, so the app's and the page's full-screen ads keep one gap, never overlap,
+  and both stop during an ad-free pass. A full-screen ad kept back by a page's recent one answers `web` (was `gap`).
+  New event `web` (`held` / `shown`). The bridge answers pacing questions only.
+
 - **The ad-free pass and rewarded offers** (off unless the platform's settings carry a `pass` block, PROTOCOL.md): users
   are offered a break from ads, "watch a video" or "remove ads" bought in the app's own store, with the timing, the
   hours, the formats it removes and the words set on the platform. The offer appears by itself after the platform's

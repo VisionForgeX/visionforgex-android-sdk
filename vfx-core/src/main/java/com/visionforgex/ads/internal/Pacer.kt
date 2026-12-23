@@ -41,7 +41,7 @@ internal class Pacer(private val store: KeyValueStore, private val clock: () -> 
         val c = p.cap
         if (c.graceSessions > 0 && sessionNumber <= c.graceSessions) return "grace"
         if (c.graceSec > 0 && now - sessionStart < c.graceSec * 1000L) return "grace"
-        if (!p.format.isRewarded && fullGapSec > 0 && now - store.getLong(LAST_FULL, 0L) < fullGapSec * 1000L) return "gap"
+        if (!p.format.isRewarded && fullGapSec > 0 && now - store.getLong(LAST_FULL, 0L) < fullGapSec * 1000L) return if (store.getLong(LAST_WEB, -1L) == store.getLong(LAST_FULL, 0L)) "web" else "gap"
         if (c.minIntervalSec > 0 && now - store.getLong(LAST + p.name, 0L) < c.minIntervalSec * 1000L) return "interval"
         if (c.maxPerSession > 0 && (perSession[p.name] ?: 0) >= c.maxPerSession) return "session"
         if (c.maxPerHour > 0 || c.maxPerDay > 0) {
@@ -66,9 +66,18 @@ internal class Pacer(private val store: KeyValueStore, private val clock: () -> 
         store.putString(TIMES + p.name, ts.joinToString(","))
     }
 
+    /**
+     * Shared pacing with a web page in the app's WebView (PROTOCOL.md, "web"): whether the page may show its own
+     * full-screen ad now, by the same gap the app's full-screen ads keep.
+     */
+    fun webMay(fullGapSec: Int): Boolean = fullGapSec <= 0 || clock() - store.getLong(LAST_FULL, 0L) >= fullGapSec * 1000L
+
+    /** The page showed a full-screen ad: it counts as the app's last full-screen ad (the next one waits the gap, "web"). */
+    fun recordWeb() { val now = clock(); store.putLong(LAST_FULL, now); store.putLong(LAST_WEB, now) }
+
     /** Debug panel: forget every count. */
     fun reset(names: Collection<String>) {
-        store.putString(LAST_FULL, null)
+        store.putString(LAST_FULL, null); store.putString(LAST_WEB, null)
         names.forEach { store.putString(LAST + it, null); store.putString(TIMES + it, null) }
         perSession.clear(); eligibleCalls.clear()
     }
@@ -83,5 +92,6 @@ internal class Pacer(private val store: KeyValueStore, private val clock: () -> 
         const val LAST = "vfx.p.last."
         const val TIMES = "vfx.p.ts."
         const val LAST_FULL = "vfx.p.lastFull"
+        const val LAST_WEB = "vfx.p.lastWeb"
     }
 }

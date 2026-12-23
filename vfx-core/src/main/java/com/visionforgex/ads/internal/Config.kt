@@ -65,6 +65,8 @@ internal data class Config(
     val mmp: Mmp = Mmp(),
     /** The ad-free pass offer (PROTOCOL.md, "pass"); none unless the platform switched it on for this app. */
     val pass: PassSettings? = null,
+    /** Shared pacing with the app's web pages (PROTOCOL.md, "web"): off unless the platform switched it on for this app. */
+    val webPace: Boolean = false,
 )
 
 internal object ConfigParser {
@@ -113,6 +115,7 @@ internal object ConfigParser {
             prebid = prebid(o.optJSONObject("prebid")),
             mmp = o.optJSONObject("mmp")?.let { m -> Mmp(m.optBoolean("appsflyer", false), m.optBoolean("adjust", false)) } ?: Mmp(),
             pass = PassParser.parse(o.optJSONObject("pass")),
+            webPace = o.optJSONObject("web")?.optBoolean("pace", false) == true,
         )
     }
 
