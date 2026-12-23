@@ -136,6 +136,7 @@ internal class Sdk(
         for ((n, s) in slots) { val a = old?.placements?.get(n); val b = c.placements[n]; if (a == null || b == null || a.unit != b.unit || a.floors != b.floors || !b.on) s.reset() }
         if (engineStarted) engine.apply(engineSettings(c))
         if (sessionId.isNotEmpty() && !sesSent) sendSession()   // the first settings of an install arrive after its session began
+        syncWeb()
         scheduleFlush()
     }
 
@@ -360,6 +361,38 @@ internal class Sdk(
         if (u != PassState.FOREVER && left > 0 && left < 86_400_000L) passEndToken = post(left + 500, Runnable { passEndToken = null; checkPassEnded() })
     }
     fun watchPass(v: com.visionforgex.ads.PassAware, on: Boolean) { if (on) passViews[v] = true else passViews.remove(v) }
+
+    // ---------------------------------------------------------------- shared pacing with web pages (PROTOCOL.md, "web")
+
+    private val webViews = java.util.WeakHashMap<android.webkit.WebView, Boolean>()   // true: the bridge was added
+
+    /** The app's WebView (main thread). The bridge is added only once the settings switch shared pacing on. */
+    fun attachWeb(v: android.webkit.WebView) { if (!webViews.containsKey(v)) webViews[v] = false; syncWeb() }
+    fun detachWeb(v: android.webkit.WebView) {
+        if (webViews.remove(v) == true) try { v.removeJavascriptInterface(WebBridge.NAME) } catch (t: Throwable) { /* gone already */ }
+    }
+    private fun syncWeb() {
+        if (config?.webPace != true) return
+        for (v in webViews.keys.toList()) if (webViews[v] == false) {
+            try { v.addJavascriptInterface(WebBridge(this), WebBridge.NAME); webViews[v] = true; VLog.d("Shared pacing: the bridge is on the WebView (from the next page it loads)") }
+            catch (t: Throwable) { VLog.w("Shared pacing: the bridge could not be added to the WebView") }
+        }
+    }
+    /** The page asks before its full-screen ad (any thread). True: it may; false: it waits, counted as "held". */
+    fun webMay(kind: String): Boolean {
+        val c = config ?: return true
+        val why = WebPaceRules.why(c.webPace, fullScreenShowing, passBlocks(VfxFormat.INTERSTITIAL), pacer, c.fullGapSec) ?: return true
+        VLog.d("Shared pacing: the page's $kind waits ($why)")
+        main.post { appEvent("web", mapOf("r" to "held", "k" to kind, "why" to why)) }
+        return false
+    }
+    /** The page's full-screen ad was seen (any thread): it is the app's last full-screen ad. */
+    fun webDid(kind: String) {
+        val c = config ?: return
+        if (!c.webPace) return
+        pacer.recordWeb()
+        main.post { appEvent("web", mapOf("r" to "shown", "k" to kind)) }
+    }
 
     /** An event of the app's own (offer, pass): no placement (PROTOCOL.md section 2). */
     private fun appEvent(type: String, fields: Map<String, Any?>) {
