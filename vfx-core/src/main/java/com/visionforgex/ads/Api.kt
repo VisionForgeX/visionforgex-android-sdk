@@ -112,7 +112,8 @@ public interface VfxShowListener {
     public fun onDismissed() {}
     /**
      * No ad was shown: carry on with the app. [reason]: "not_ready", "paused", "consent",
-     * "interval", "session", "hour", "day", "grace", "nth", "gap", "showing", "failed", "no_activity", "unknown_placement".
+     * "interval", "session", "hour", "day", "grace", "nth", "gap", "showing", "failed", "no_activity", "unknown_placement",
+     * "pass" (an ad-free pass lasts: rewarded formats still show).
      */
     public fun onNotShown(reason: String) {}
     /** Rewarded formats: the user earned the reward. */
@@ -147,6 +148,23 @@ public class VfxEvent internal constructor(
 public fun interface VfxRevenueListener {
     public fun onRevenue(placement: String, format: VfxFormat, valueMicros: Long, currency: String, precision: String, source: String?)
 }
+
+/**
+ * The ad-free pass (SDK 1.4.0; the platform decides the offer, its timing and words). Set it with
+ * [VisionForgeX.setPassListener] when the platform may offer buying the pass: the SDK links no store library.
+ */
+public interface VfxPassListener {
+    /**
+     * The user chose to buy the pass: sell [productId] with the app's own billing (Google Play Billing). When the
+     * purchase succeeds, call [VisionForgeX.grantAdFree] with [hours] (0: for good). If it fails, do nothing.
+     */
+    public fun onPurchaseRequested(productId: String, hours: Int)
+    /** The pass started, grew, or ended. [untilMs]: when it ends, Long.MAX_VALUE for good, 0 when it is over. */
+    public fun onPassChanged(active: Boolean, untilMs: Long) {}
+}
+
+/** A view the ad-free pass hides while it lasts (banners, native ads): told when it starts or ends. */
+internal interface PassAware { fun onPassChanged() }
 
 /** The answer of the privacy options form. */
 public fun interface VfxConsentListener {

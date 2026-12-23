@@ -117,6 +117,40 @@ public object VisionForgeX {
     /** Where the settings came from: "platform", "cache", "testing", or "none". */
     @JvmStatic public fun settingsSource(): String = sdk?.configFrom ?: "none"
 
+    // ---------------------------------------------------------------- the ad-free pass (SDK 1.4.0)
+
+    /**
+     * True while the user has an ad-free pass: the formats the platform chose stop (rewarded never). Use it to hide the
+     * app's own "Remove ads" button, for example.
+     */
+    @JvmStatic public fun isAdFree(): Boolean = sdk?.pass?.active() == true
+
+    /** When the pass ends (ms since 1970): Long.MAX_VALUE for good, 0 when there is none. */
+    @JvmStatic public fun adFreeUntil(): Long = sdk?.pass?.let { if (it.active()) it.until() else 0L } ?: 0L
+
+    /**
+     * Starts the pass, or makes it longer: call it when the app's own purchase of the pass succeeded (the product
+     * [VfxPassListener.onPurchaseRequested] named), with its [hours]; 0 = for good. The app may also give a pass itself.
+     */
+    @JvmStatic public fun grantAdFree(hours: Int) { val s = sdk ?: run { VLog.w("grantAdFree: initialize the SDK first."); return }; main.post { s.grantAdFree(hours) } }
+
+    /** Ends the pass now (a refunded purchase, for example). */
+    @JvmStatic public fun clearAdFree() { val s = sdk ?: return; main.post { s.clearAdFree() } }
+
+    /** True when the platform offers a pass in this app now and the user has none. */
+    @JvmStatic public fun hasPassOffer(): Boolean = sdk?.configSnapshot()?.pass != null && !isAdFree()
+
+    /**
+     * Shows the platform's offer now, from the app's own "Remove ads" button (it also appears by itself, when the
+     * platform's timing says). False when there is nothing to offer: no offer, a pass already, or no video ready and
+     * nothing to buy. Call on the main thread.
+     */
+    @JvmStatic public fun showPassOffer(activity: Activity): Boolean = sdk?.showOffer(activity, counted = false) == true
+
+    /** Where the pass tells the app things: buying requested, the pass started or ended (null stops it). */
+    @JvmStatic public fun setPassListener(listener: VfxPassListener?) { passListener = listener }
+    @Volatile internal var passListener: VfxPassListener? = null
+
     /** Sends the events waiting now (they are sent by themselves too). */
     @JvmStatic public fun flush() { sdk?.flushNow() }
 
