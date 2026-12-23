@@ -58,7 +58,8 @@ internal class Sdk(
     var sessionId: String = ""; private set
     var sessionNumber: Int = 0; private set
     private var config: Config? = null
-    private val revenueForwarder = RevenueForwarder()
+    private val revenueForwarder = RevenueForwarder(context = { app })
+    @Volatile private var adid = ""
     var configFrom: String = "none"; private set
     var configAt: Long = 0; private set
     private var engineStarted = false
@@ -137,7 +138,20 @@ internal class Sdk(
         if (engineStarted) engine.apply(engineSettings(c))
         if (sessionId.isNotEmpty() && !sesSent) sendSession()   // the first settings of an install arrive after its session began
         syncWeb()
+        refreshAdId()
         scheduleFlush()
+    }
+
+    /** The advertising ID, read again (off the main thread) when the platform asks for it; "" whenever it may not be sent. */
+    private fun refreshAdId() {
+        val c = config
+        if (c?.adidSend != true) { adid = ""; return }
+        io.execute {
+            val r = AdIdReader.read(app)
+            val all = try { app.getSharedPreferences(app.packageName + "_preferences", Context.MODE_PRIVATE).all } catch (t: Throwable) { emptyMap<String, Any?>() }
+            val gdpr = (all["IABTCF_gdprApplies"] as? Number)?.toInt() ?: (all["IABTCF_gdprApplies"] as? String)?.toIntOrNull()
+            adid = AdIdRules.allowed(true, c.child, c.underAge, gdpr?.let { it == 1 }, (all["IABTCF_PurposeConsents"] as? String) ?: "", r?.second ?: true, r?.first)
+        }
     }
 
     private fun applyLog(c: Config) {
@@ -411,7 +425,7 @@ internal class Sdk(
     private fun header(): EventLog.Header {
         val av = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
         return EventLog.Header(key, installId, sessionId, BuildConfig.VFX_VERSION, av, Build.VERSION.RELEASE ?: "", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(60),
-            Locale.getDefault().country.take(2), config?.ab ?: "", config?.sample ?: 1.0, engine.name)
+            Locale.getDefault().country.take(2), config?.ab ?: "", config?.sample ?: 1.0, engine.name, if (config?.adidSend == true) adid else "")
     }
 
     fun flushNow() {
@@ -456,6 +470,7 @@ internal class Sdk(
         pacer.startSession(sessionNumber, clock())
         fullThisSession = 0; offeredThisSession = false
         sesSent = false
+        refreshAdId()   // the user may have reset the ID, limited tracking or changed consent since
         if (config?.eventsOn == true) sendSession()
     }
     private var sesSent = false

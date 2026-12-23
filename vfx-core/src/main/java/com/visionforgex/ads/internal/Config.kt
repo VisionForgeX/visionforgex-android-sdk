@@ -65,6 +65,8 @@ internal data class Config(
     val mmp: Mmp = Mmp(),
     /** The ad-free pass offer (PROTOCOL.md, "pass"); none unless the platform switched it on for this app. */
     val pass: PassSettings? = null,
+    /** Add the device's advertising ID to the events (PROTOCOL.md, "adid"), where the user allows it. */
+    val adidSend: Boolean = false,
     /** Shared pacing with the app's web pages (PROTOCOL.md, "web"): off unless the platform switched it on for this app. */
     val webPace: Boolean = false,
 )
@@ -113,7 +115,9 @@ internal object ConfigParser {
             ab = o.optString("ab").let { if (Regex("^e\\d{1,4}:[ab]$").matches(it)) it else "" },
             placements = pls,
             prebid = prebid(o.optJSONObject("prebid")),
-            mmp = o.optJSONObject("mmp")?.let { m -> Mmp(m.optBoolean("appsflyer", false), m.optBoolean("adjust", false)) } ?: Mmp(),
+            mmp = o.optJSONObject("mmp")?.let { m -> Mmp(m.optBoolean("appsflyer", false), m.optBoolean("adjust", false), m.optBoolean("firebase", false), m.optBoolean("meta", false),
+                m.optString("tiktok").takeIf { it == "InAppADImpr" || it == "ImpressionLevelAdRevenue" } ?: "") } ?: Mmp(),
+            adidSend = o.optJSONObject("adid")?.optBoolean("send", false) == true,
             pass = PassParser.parse(o.optJSONObject("pass")),
             webPace = o.optJSONObject("web")?.optBoolean("pace", false) == true,
         )
