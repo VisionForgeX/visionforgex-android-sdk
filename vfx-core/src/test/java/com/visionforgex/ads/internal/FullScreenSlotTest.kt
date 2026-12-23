@@ -60,7 +60,11 @@ internal class FakeEnv(override val engine: FakeEngine, var cfg: Config?) : Slot
     override fun canRequest() = can
     override fun keyValues(placement: Placement) = mapOf("vfx_pl" to placement.name)
     override fun event(type: String, p: Placement, fields: Map<String, Any?>) { events.add(type to fields) }
-    override fun onFullScreenClosed() {}
+    var closed = ArrayList<VfxFormat>()
+    override fun onFullScreenClosed(format: VfxFormat) { closed.add(format) }
+    /** The ad-free pass: the formats it keeps from showing now. */
+    var blocked: Set<VfxFormat> = emptySet()
+    override fun passBlocks(format: VfxFormat) = format in blocked
     /** Prebid: the test answers when it likes (null: not bid for). */
     var prebidAsk: ((Placement, (Map<String, String>) -> Unit) -> Unit)? = null
     override fun prebid(placement: Placement, done: (Map<String, String>) -> Unit) { prebidAsk?.invoke(placement, done) ?: done(emptyMap()) }

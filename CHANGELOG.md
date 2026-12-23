@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- **The ad-free pass and rewarded offers** (off unless the platform's settings carry a `pass` block, PROTOCOL.md): users
+  are offered a break from ads, "watch a video" or "remove ads" bought in the app's own store, with the timing, the
+  hours, the formats it removes and the words set on the platform. The offer appears by itself after the platform's
+  number of full-screen ads in a session (a plain system dialog in the app's theme), or from the app's own button with
+  `VisionForgeX.showPassOffer(activity)`. While a pass lasts, the formats it removes are not shown (`show()` answers
+  `pass`; banners and native views empty themselves at once, and fill again when it ends); rewarded ads still show.
+  New: `isAdFree()`, `adFreeUntil()`, `grantAdFree(hours)` (after the app's purchase succeeds; 0 = for good),
+  `clearAdFree()`, `hasPassOffer()`, `showPassOffer(activity)`, `setPassListener(VfxPassListener)`
+  (`onPurchaseRequested(productId, hours)`, `onPassChanged(active, untilMs)`). The SDK links no billing library.
+  Events `offer` and `pass` tell the platform what users chose. Kept on the device across restarts; a pass outlives the
+  platform switching the offer off. Never in a child-directed app (the platform sends no offer there).
+
 ## 1.3.0 (15 Nov 2026)
 
 - **Ad revenue to AppsFlyer and Adjust** (off unless the platform's settings carry an `mmp` block): each impression's

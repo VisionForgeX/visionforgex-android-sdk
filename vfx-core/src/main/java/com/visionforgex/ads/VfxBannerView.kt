@@ -37,6 +37,8 @@ public class VfxBannerView @JvmOverloads constructor(context: Context, attrs: At
     private val refresh = Runnable { tick() }
     private val retry = Runnable { load() }
     private var pending = false
+    // the ad-free pass: told when it starts or ends (held here, so it lives as long as the view)
+    private val passWatch = object : PassAware { override fun onPassChanged() { post { passChanged() } } }
 
     init {
         if (attrs != null) {
@@ -50,8 +52,14 @@ public class VfxBannerView @JvmOverloads constructor(context: Context, attrs: At
     private fun sdk(): Sdk? = VisionForgeX.sdk
     private fun p(): Placement? = sdk()?.configSnapshot()?.placements?.get(placement)?.takeIf { it.format == VfxFormat.BANNER }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); start() }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); stop() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); sdk()?.watchPass(passWatch, true); start() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); sdk()?.watchPass(passWatch, false); stop() }
+
+    private fun passChanged() {
+        val s = sdk() ?: return
+        if (s.passBlocks(VfxFormat.BANNER)) clearForPass() else if (isAttachedToWindow && started && banner == null) load()
+    }
+    private fun clearForPass() { removeCallbacks(refresh); removeCallbacks(retry); banner?.destroy(); banner = null; removeAllViews(); seq++ }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
@@ -77,6 +85,7 @@ public class VfxBannerView @JvmOverloads constructor(context: Context, attrs: At
         val p = p()
         if (p == null) { VLog.w("Banner \"$placement\": no such banner placement in the settings."); return }
         if (!p.on || p.unit.isBlank() || !s.canRequest()) return
+        if (s.passBlocks(VfxFormat.BANNER)) { clearForPass(); s.event("capped", p, mapOf("why" to "pass")); return }   // an ad-free pass lasts
         val widthPx = (if (width > 0) width else resources.displayMetrics.widthPixels) - paddingLeft - paddingRight
         val widthDp = (widthPx / resources.displayMetrics.density).toInt().coerceAtLeast(1)
         if (banner == null || widthDp != lastWidthDp) {

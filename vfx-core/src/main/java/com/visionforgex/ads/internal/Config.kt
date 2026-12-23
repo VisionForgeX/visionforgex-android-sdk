@@ -63,6 +63,8 @@ internal data class Config(
     val prebid: PrebidSettings? = null,
     /** Attribution tools each impression's revenue also goes to (PROTOCOL.md, "mmp"); none unless the platform says so. */
     val mmp: Mmp = Mmp(),
+    /** The ad-free pass offer (PROTOCOL.md, "pass"); none unless the platform switched it on for this app. */
+    val pass: PassSettings? = null,
 )
 
 internal object ConfigParser {
@@ -110,6 +112,7 @@ internal object ConfigParser {
             placements = pls,
             prebid = prebid(o.optJSONObject("prebid")),
             mmp = o.optJSONObject("mmp")?.let { m -> Mmp(m.optBoolean("appsflyer", false), m.optBoolean("adjust", false)) } ?: Mmp(),
+            pass = PassParser.parse(o.optJSONObject("pass")),
         )
     }
 

@@ -42,10 +42,10 @@ dependencyResolutionManagement {
 ```kotlin
 dependencies {
     // Google's GMA Next-Gen SDK (Google's preferred Android SDK since July 2026): recommended for new apps
-    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.3.0")
+    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.4.0")
 
     // or Google Mobile Ads 25.x (supported until 30 Jun 2027, retired 30 Jun 2028)
-    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.3.0")
+    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.4.0")
 }
 ```
 
@@ -136,6 +136,30 @@ attribution tool the app already runs, with nothing to write:
 The app adds and starts AppsFlyer or Adjust itself, as their guides say; VisionForgeX finds them in the app and never
 starts or sets them up. Not in the app: nothing is sent, and Logcat says so once. Demo ads are never sent. Do not also
 send Google's paid events to the same tool from your own code, or each impression counts twice.
+
+## The ad-free pass (1.4.0)
+
+When the platform switches it on for the app, users are offered a break from ads: watch a short video, or buy "remove
+ads" in the app's store. When the offer appears, how long a pass lasts, what it removes and its words are all set on
+apps.visionforgex.com. The SDK shows the offer and keeps the pass. Watching needs nothing from you. Buying needs one
+listener, because the SDK does not include a billing library:
+
+```kotlin
+VisionForgeX.setPassListener(object : VfxPassListener {
+    override fun onPurchaseRequested(productId: String, hours: Int) {
+        // Sell productId with Google Play Billing, as the app sells anything else.
+        // When the purchase succeeds:
+        VisionForgeX.grantAdFree(hours)          // 0 hours: for good
+    }
+    override fun onPassChanged(active: Boolean, untilMs: Long) {
+        removeAdsButton.isVisible = !active
+    }
+})
+```
+
+A "Remove ads" button of your own can open the same offer: `VisionForgeX.showPassOffer(activity)` (false when there is
+nothing to offer now). `VisionForgeX.isAdFree()` says whether a pass lasts; `clearAdFree()` ends one (a refund).
+Rewarded ads are never removed, so a pass never stops a reward the user asks for.
 
 ## Checking it
 

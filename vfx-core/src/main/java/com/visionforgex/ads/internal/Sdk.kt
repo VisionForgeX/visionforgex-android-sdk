@@ -44,6 +44,13 @@ internal class Sdk(
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "visionforgex-io").apply { isDaemon = true } }
     override val pacer = Pacer(store, clock)
+    /** The ad-free pass on this device (Pass.kt). */
+    val pass = PassState(store, clock)
+    private var fullThisSession = 0
+    private var offeredThisSession = false
+    private var pendingBuyAt = 0L
+    private var passEndToken: Any? = null
+    private val passViews = java.util.WeakHashMap<com.visionforgex.ads.PassAware, Boolean>()
     val slots = HashMap<String, FullScreenSlot>()
     val nativeCache = NativeCache(this)
     val events: EventLog
@@ -123,6 +130,7 @@ internal class Sdk(
         config = c
         configFrom = from
         applyLog(c)
+        pass.follow(c.pass)
         events.inSample = (fnv1a(installId) % 10000) < (c.sample * 10000).toLong()
         // a placement whose unit or floors changed starts again
         for ((n, s) in slots) { val a = old?.placements?.get(n); val b = c.placements[n]; if (a == null || b == null || a.unit != b.unit || a.floors != b.floors || !b.on) s.reset() }
@@ -267,7 +275,99 @@ internal class Sdk(
         events.add(type, mapOf("pl" to p.name, "f" to p.format.wire) + fields)
         if (events.size() >= c.batch) flushNow()
     }
-    override fun onFullScreenClosed() { skipNextAppOpen = false }
+    override fun onFullScreenClosed(format: VfxFormat) {
+        skipNextAppOpen = false
+        if (!format.isRewarded) { fullThisSession++; post(450, Runnable { maybeOffer() }) }
+    }
+    override fun passBlocks(format: VfxFormat): Boolean = pass.removes(format, config?.pass)
+
+    // ---------------------------------------------------------------- the ad-free pass (PROTOCOL.md, "pass")
+
+    /** After a full-screen ad: the offer, if the platform's timing says so. */
+    private fun maybeOffer() {
+        val s = config?.pass ?: return
+        val act = resumed?.get() ?: return
+        if (fullScreenShowing || act.isFinishing) return
+        val canWatch = s.watch?.let { slot(it.placement).isReady() } == true
+        val why = pass.shouldOffer(s, sessionNumber, fullThisSession, offeredThisSession, canWatch)
+        if (why != null) { if (why == "no_way") s.watch?.let { slot(it.placement).load() }; VLog.d("Pass offer: not now ($why)"); return }
+        showOffer(act, counted = true)
+    }
+
+    /** Shows the offer now (the app's own "Remove ads" button, or after a video when more are needed). False: none to show. */
+    fun showOffer(act: Activity, counted: Boolean): Boolean {
+        val s = config?.pass ?: return false
+        if (pass.active() || fullScreenShowing || act.isFinishing) return false
+        val w = s.watch
+        val canWatch = w != null && slot(w.placement).isReady()
+        if (!canWatch && s.buy == null) { w?.let { slot(it.placement).load() }; return false }
+        if (counted) { pass.recordOffer(); offeredThisSession = true }
+        appEvent("offer", mapOf("r" to "shown", "id" to s.id))
+        val left = if (w != null) (w.ads - pass.watched()).coerceAtLeast(1) else 0
+        PassDialog.show(act, s, canWatch, left,
+            onWatch = { appEvent("offer", mapOf("r" to "watch", "id" to s.id)); watchForPass(act, s) },
+            onBuy = {
+                appEvent("offer", mapOf("r" to "buy", "id" to s.id))
+                pendingBuyAt = clock()
+                val l = com.visionforgex.ads.VisionForgeX.passListener
+                if (l == null) VLog.w("Pass: the user chose to buy, but the app set no pass listener (VisionForgeX.setPassListener) to sell \"${s.buy?.product}\".")
+                else try { l.onPurchaseRequested(s.buy!!.product, s.buy.hours) } catch (t: Throwable) { VLog.e("The app's pass listener failed", t) }
+            },
+            onLater = { appEvent("offer", mapOf("r" to "later", "id" to s.id)) })
+        return true
+    }
+
+    private fun watchForPass(act: Activity, s: PassSettings) {
+        val w = s.watch ?: return
+        slot(w.placement).show(act, object : com.visionforgex.ads.VfxShowListener {
+            override fun onReward(type: String, amount: Int) {
+                if (pass.addWatched() >= w.ads) grantFrom("watch", w.hours)
+                else post(700, Runnable { resumed?.get()?.let { a -> showOffer(a, counted = false) } })   // one more to go
+            }
+            override fun onNotShown(reason: String) { VLog.w("Pass: the video could not be shown ($reason)") }
+        })
+    }
+
+    private fun grantFrom(via: String, hours: Int) {
+        val end = pass.grant(hours, config?.pass)
+        appEvent("pass", mapOf("r" to "granted", "via" to via, "h" to hours))
+        passChanged(true, end)
+    }
+
+    /** The app's purchase of the pass succeeded (or the app gives one): [hours] 0 = for good. */
+    fun grantAdFree(hours: Int) {
+        val via = if (pendingBuyAt > 0 && clock() - pendingBuyAt < 30 * 60_000L) "buy" else "app"
+        pendingBuyAt = 0L
+        grantFrom(via, hours.coerceIn(0, 87600))
+    }
+    fun clearAdFree() {
+        if (!pass.active()) return
+        pass.clear()
+        appEvent("pass", mapOf("r" to "ended"))
+        passChanged(false, 0L)
+    }
+    /** The pass seen over: "ended", once; the app and the views told. */
+    private fun checkPassEnded() { if (pass.takeEnded()) { appEvent("pass", mapOf("r" to "ended")); passChanged(false, 0L) } }
+
+    private fun passChanged(active: Boolean, until: Long) {
+        try { com.visionforgex.ads.VisionForgeX.passListener?.onPassChanged(active, until) } catch (t: Throwable) { VLog.e("The app's pass listener failed", t) }
+        ArrayList(passViews.keys).forEach { v -> try { v.onPassChanged() } catch (t: Throwable) { VLog.e("pass", t) } }
+        schedulePassEnd()
+    }
+    private fun schedulePassEnd() {
+        passEndToken?.let(::cancel); passEndToken = null
+        val u = pass.until(); val left = u - clock()
+        if (u != PassState.FOREVER && left > 0 && left < 86_400_000L) passEndToken = post(left + 500, Runnable { passEndToken = null; checkPassEnded() })
+    }
+    fun watchPass(v: com.visionforgex.ads.PassAware, on: Boolean) { if (on) passViews[v] = true else passViews.remove(v) }
+
+    /** An event of the app's own (offer, pass): no placement (PROTOCOL.md section 2). */
+    private fun appEvent(type: String, fields: Map<String, Any?>) {
+        val c = config ?: return
+        if (!c.eventsOn) return
+        events.add(type, fields)
+        if (events.size() >= c.batch) flushNow()
+    }
 
     fun slot(name: String): FullScreenSlot = slots.getOrPut(name) { FullScreenSlot(name, this) }
 
@@ -304,6 +404,7 @@ internal class Sdk(
         if (options.settingsForTesting == null && (c == null || now - configAt > c.ttlSec * 1000L)) fetchConfig("foreground")
         // after a while away, give up on giving up: load again
         slots.values.forEach { it.load(fresh = it.state == "gave up") }
+        checkPassEnded(); schedulePassEnd()
         if (backgroundAt > 0) maybeAppOpen(cold = false)
         scheduleFlush()
     }
@@ -320,6 +421,7 @@ internal class Sdk(
         store.putLong(SESSIONS, sessionNumber.toLong())
         sessionId = UUID.randomUUID().toString()
         pacer.startSession(sessionNumber, clock())
+        fullThisSession = 0; offeredThisSession = false
         sesSent = false
         if (config?.eventsOn == true) sendSession()
     }

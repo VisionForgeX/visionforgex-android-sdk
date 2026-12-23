@@ -2,6 +2,7 @@ package com.visionforgex.ads.internal
 
 import android.app.Activity
 import android.content.Context
+import com.visionforgex.ads.VfxFormat
 import com.visionforgex.ads.VfxShowListener
 import com.visionforgex.ads.engine.AdEngine
 import com.visionforgex.ads.engine.EngineFullScreenAd
@@ -25,7 +26,9 @@ internal interface SlotEnv {
     fun prebid(placement: Placement, done: (Map<String, String>) -> Unit) { done(emptyMap()) }
     fun event(type: String, p: Placement, fields: Map<String, Any?> = emptyMap())
     var fullScreenShowing: Boolean
-    fun onFullScreenClosed()
+    fun onFullScreenClosed(format: VfxFormat)
+    /** The ad-free pass keeps this format from showing now (PROTOCOL.md, "pass"). */
+    fun passBlocks(format: VfxFormat): Boolean = false
 }
 
 /**
@@ -138,6 +141,7 @@ internal class FullScreenSlot(val name: String, private val env: SlotEnv) {
             env.fullScreenShowing -> { listener?.onNotShown("showing"); return }
             activity == null || activity.isFinishing -> { listener?.onNotShown("no_activity"); return }
         }
+        if (env.passBlocks(p.format)) { notShown("pass"); return }   // an ad-free pass lasts: no full-screen ad but rewarded
         env.pacer.check(p, cfg!!.fullGapSec)?.let { notShown(it); return }
         val a = ad
         if (a == null || !isReady()) {
@@ -158,7 +162,7 @@ internal class FullScreenSlot(val name: String, private val env: SlotEnv) {
             override fun onClicked() { env.event("click", p); listener?.onClicked() }
             override fun onDismissed() {
                 env.fullScreenShowing = false
-                env.onFullScreenClosed()
+                env.onFullScreenClosed(p.format)
                 env.event("close", p)
                 state = "idle"
                 a.destroy()

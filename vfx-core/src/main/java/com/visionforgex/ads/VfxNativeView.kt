@@ -32,8 +32,10 @@ public class VfxNativeView @JvmOverloads constructor(context: Context, attrs: At
         }
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); start() }
-    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); ad?.destroy(); ad = null; removeAllViews(); started = false }
+    // the ad-free pass: told when it starts or ends (held here, so it lives as long as the view)
+    private val passWatch = object : PassAware { override fun onPassChanged() { post { val s = VisionForgeX.sdk ?: return@post; if (s.passBlocks(VfxFormat.NATIVE)) { ad?.destroy(); ad = null; removeAllViews() } else if (isAttachedToWindow && started && ad == null) load() } } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); VisionForgeX.sdk?.watchPass(passWatch, true); start() }
+    override fun onDetachedFromWindow() { super.onDetachedFromWindow(); VisionForgeX.sdk?.watchPass(passWatch, false); ad?.destroy(); ad = null; removeAllViews(); started = false }
 
     private fun p(): Placement? = VisionForgeX.sdk?.configSnapshot()?.placements?.get(placement)?.takeIf { it.format == VfxFormat.NATIVE }
 
@@ -48,6 +50,7 @@ public class VfxNativeView @JvmOverloads constructor(context: Context, attrs: At
         val s = VisionForgeX.sdk ?: return
         val p = p() ?: run { VLog.w("Native \"$placement\": no such native placement in the settings."); return }
         if (!p.on || !s.canRequest()) return
+        if (s.passBlocks(VfxFormat.NATIVE)) { ad?.destroy(); ad = null; removeAllViews(); s.event("capped", p, mapOf("why" to "pass")); return }   // an ad-free pass lasts
         s.nativeCache.take(p)?.let { show(it, p); return }
         s.nativeCache.load(p) { a -> if (a != null && isAttachedToWindow) show(a, p) else a?.destroy() }
     }
