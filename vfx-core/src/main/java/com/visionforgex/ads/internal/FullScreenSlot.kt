@@ -2,6 +2,7 @@ package com.visionforgex.ads.internal
 
 import android.app.Activity
 import android.content.Context
+import com.visionforgex.ads.VfxFormat
 import com.visionforgex.ads.VfxShowListener
 import com.visionforgex.ads.engine.AdEngine
 import com.visionforgex.ads.engine.EngineFullScreenAd
