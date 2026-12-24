@@ -37,8 +37,11 @@ class FakeEngine : AdEngine {
     override fun loadFullScreen(context: Context, format: VfxFormat, unit: String, request: EngineRequest, callback: FullScreenLoadCallback) { requests.add(Req(unit, request.keyValues, callback)) }
     override fun newBanner(context: Context, unit: String, widthDp: Int, listener: BannerListener): EngineBanner = throw UnsupportedOperationException()
     override fun loadNative(context: Context, unit: String, request: EngineRequest, callback: NativeLoadCallback) {}
+    /** The verification options set on ads before show, in order. */
+    val rewardChecks = ArrayList<Pair<String, String>>()
     fun ad(src: String = "Google AdMob") = object : EngineFullScreenAd {
         override val source = src
+        override fun setRewardCheck(userId: String, customData: String) { rewardChecks.add(userId to customData) }
         override fun show(activity: Activity, listener: FullScreenListener) { lastListener = listener }
         override fun destroy() { destroyed++ }
     }
@@ -65,6 +68,9 @@ internal class FakeEnv(override val engine: FakeEngine, var cfg: Config?) : Slot
     /** The ad-free pass: the formats it keeps from showing now. */
     var blocked: Set<VfxFormat> = emptySet()
     override fun passBlocks(format: VfxFormat) = format in blocked
+    /** Rewarded ad verification: what the SDK would set (null: off). */
+    var reward: Pair<String, String>? = null
+    override fun rewardCheck(p: Placement) = reward
     /** Prebid: the test answers when it likes (null: not bid for). */
     var prebidAsk: ((Placement, (Map<String, String>) -> Unit) -> Unit)? = null
     override fun prebid(placement: Placement, done: (Map<String, String>) -> Unit) { prebidAsk?.invoke(placement, done) ?: done(emptyMap()) }
@@ -237,4 +243,22 @@ class FullScreenSlotTest {
         assertEquals("showing", why)
     }
 
+    @Test fun rewardedAdsGetTheVerificationOptionsJustBeforeShowOthersNever() {
+        val rw = Placement("lv", VfxFormat.REWARDED, true, "/1/rw", true, 55, 0, Cap(), Retry(3, 2, 64), Floors("vfx_fl", emptyList(), 2500), "", "", false)
+        env.cfg = config(rw)
+        val s = FullScreenSlot("lv", env)
+        s.load(); engine.requests[0].cb.onLoaded(engine.ad())
+        s.show(activity, null)
+        assertTrue("off: nothing set", engine.rewardChecks.isEmpty())
+        engine.lastListener!!.onDismissed(); env.fullScreenShowing = false
+        env.reward = "p1" to "vfx1|a1|lv|"
+        engine.requests.last().cb.onLoaded(engine.ad())
+        s.show(activity, null)
+        assertEquals(listOf("p1" to "vfx1|a1|lv|"), engine.rewardChecks)
+        engine.lastListener!!.onDismissed(); env.fullScreenShowing = false
+        env.cfg = config(pl()); val i = FullScreenSlot("lv", env)
+        i.load(); engine.requests.last().cb.onLoaded(engine.ad())
+        i.show(activity, null)
+        assertEquals("an interstitial: never", 1, engine.rewardChecks.size)
+    }
 }

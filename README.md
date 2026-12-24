@@ -42,10 +42,10 @@ dependencyResolutionManagement {
 ```kotlin
 dependencies {
     // Google's GMA Next-Gen SDK (Google's preferred Android SDK since July 2026): recommended for new apps
-    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.4.0")
+    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.5.0")
 
     // or Google Mobile Ads 25.x (supported until 30 Jun 2027, retired 30 Jun 2028)
-    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.4.0")
+    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.5.0")
 }
 ```
 
@@ -181,6 +181,23 @@ VisionForgeX.attachWebView(webView)   // Java: VisionForgeX.attachWebView(webVie
 
 Nothing changes until shared pacing is switched on for the app on apps.visionforgex.com (and for the site, In-app).
 The page then sees `window.VisionForgeXApp`, which answers pacing questions only. `detachWebView(webView)` stops it.
+
+## Rewarded ad verification (1.5.0)
+
+For games where a reward is worth something (coins, lives, a level): Google itself confirms each rewarded ad that was
+watched to the end, and VisionForgeX passes the reward on to your game's server, signed, so a player cannot fake one.
+Name the player once they are known:
+
+```kotlin
+VisionForgeX.setRewardUser("player-42")             // Java: VisionForgeX.setRewardUser("player-42");
+VisionForgeX.setRewardUser("player-42", "level=7")  // with data of your own, sent back to your server
+VisionForgeX.setRewardUser(null)                    // on sign-out
+```
+
+Use an ID of your own, never an email address. Keep rewarding the player in `onReward` at once, as before; your server
+checks each reward against the one VisionForgeX sends. Nothing changes until rewarded ad verification is switched on for
+the app on apps.visionforgex.com, where its page shows the address to give Ad Manager and how your server checks the
+signature.
 
 ## Checking it
 

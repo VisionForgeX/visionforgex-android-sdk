@@ -25,6 +25,7 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
 import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAd
 import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAdLoadCallback
 import com.visionforgex.ads.VfxFormat
@@ -93,11 +94,11 @@ public class GmaEngine : AdEngine {
                     override fun onAdFailedToLoad(e: LoadAdError) = callback.onFailed(e.code, e.message)
                 })
                 VfxFormat.REWARDED -> RewardedAd.load(context, unit, req, object : RewardedAdLoadCallback() {
-                    override fun onAdLoaded(ad: RewardedAd) = callback.onLoaded(Full(ad.responseInfo, { a, l -> ad.fullScreenContentCallback = l.content(); ad.onPaidEventListener = l.paid(); ad.show(a) { item -> l.listener.onReward(item.type, item.amount) } }))
+                    override fun onAdLoaded(ad: RewardedAd) = callback.onLoaded(Full(ad.responseInfo, { a, l -> ad.fullScreenContentCallback = l.content(); ad.onPaidEventListener = l.paid(); ad.show(a) { item -> l.listener.onReward(item.type, item.amount) } }, { u, c -> ad.setServerSideVerificationOptions(ssvOptions(u, c)) }))
                     override fun onAdFailedToLoad(e: LoadAdError) = callback.onFailed(e.code, e.message)
                 })
                 VfxFormat.REWARDED_INTERSTITIAL -> RewardedInterstitialAd.load(context, unit, req, object : RewardedInterstitialAdLoadCallback() {
-                    override fun onAdLoaded(ad: RewardedInterstitialAd) = callback.onLoaded(Full(ad.responseInfo, { a, l -> ad.fullScreenContentCallback = l.content(); ad.onPaidEventListener = l.paid(); ad.show(a) { item -> l.listener.onReward(item.type, item.amount) } }))
+                    override fun onAdLoaded(ad: RewardedInterstitialAd) = callback.onLoaded(Full(ad.responseInfo, { a, l -> ad.fullScreenContentCallback = l.content(); ad.onPaidEventListener = l.paid(); ad.show(a) { item -> l.listener.onReward(item.type, item.amount) } }, { u, c -> ad.setServerSideVerificationOptions(ssvOptions(u, c)) }))
                     override fun onAdFailedToLoad(e: LoadAdError) = callback.onFailed(e.code, e.message)
                 })
                 VfxFormat.APP_OPEN -> AppOpenAd.load(context, unit, req, object : AppOpenAd.AppOpenAdLoadCallback() {
@@ -152,8 +153,13 @@ internal class Callbacks(val listener: FullScreenListener) {
     fun paid() = com.google.android.gms.ads.OnPaidEventListener { v -> listener.onPaid(v.valueMicros, v.currencyCode, precisionOf(v)) }
 }
 
-internal class Full(private val info: ResponseInfo?, private val doShow: (Activity, Callbacks) -> Unit) : EngineFullScreenAd {
+/** Google's server-side verification options (rewarded ad verification). */
+internal fun ssvOptions(userId: String, customData: String): ServerSideVerificationOptions =
+    ServerSideVerificationOptions.Builder().setUserId(userId).setCustomData(customData).build()
+
+internal class Full(private val info: ResponseInfo?, private val doShow: (Activity, Callbacks) -> Unit, private val ssv: ((String, String) -> Unit)? = null) : EngineFullScreenAd {
     override val source: String? get() = sourceOf(info)
+    override fun setRewardCheck(userId: String, customData: String) { ssv?.invoke(userId, customData) }
     override fun show(activity: Activity, listener: FullScreenListener) {
         try { doShow(activity, Callbacks(listener)) } catch (t: Throwable) { listener.onFailedToShow(-2, t.message ?: "could not show") }
     }

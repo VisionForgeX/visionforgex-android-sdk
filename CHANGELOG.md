@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (unreleased)
+
+- **Rewarded ad verification** (off unless the platform's settings carry an `ssv` block, PROTOCOL.md): new
+  `VisionForgeX.setRewardUser(userId, customData)` names the player. Before a rewarded or rewarded interstitial ad is
+  shown, the SDK sets Google's server-side verification options on it (both engines: `ServerSideVerificationOptions` in
+  Google Mobile Ads 25.x and in the Next-Gen SDK), with the user ID and the custom data `vfx1|tag|placement|data`, so
+  Google's verified reward reaches the platform, which passes it on to the game's server, signed. Without the block,
+  nothing is set, as before.
+
 ## 1.4.0 (23 Dec 2026)
 
 - **Ad revenue to Google Ads, Meta and TikTok without an attribution tool** (off unless the platform says so,
