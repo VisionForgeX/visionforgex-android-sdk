@@ -295,6 +295,7 @@ internal class Sdk(
         if (!format.isRewarded) { fullThisSession++; post(450, Runnable { maybeOffer() }) }
     }
     override fun passBlocks(format: VfxFormat): Boolean = pass.removes(format, config?.pass)
+    override fun rewardCheck(p: Placement): Pair<String, String>? = RewardCheck.options(config?.ssvTag ?: "", p.name, rewardUser, rewardData)
 
     // ---------------------------------------------------------------- the ad-free pass (PROTOCOL.md, "pass")
 
@@ -418,6 +419,9 @@ internal class Sdk(
 
     fun slot(name: String): FullScreenSlot = slots.getOrPut(name) { FullScreenSlot(name, this) }
 
+    @Volatile private var rewardUser = ""
+    @Volatile private var rewardData = ""
+    fun setRewardUser(userId: String, customData: String) { rewardUser = userId; rewardData = customData }
     fun setAppKeyValue(k: String, v: String?) { if (v == null) appKv.remove(k) else appKv[k] = v }
 
     // ---------------------------------------------------------------- events

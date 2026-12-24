@@ -29,6 +29,8 @@ internal interface SlotEnv {
     fun onFullScreenClosed(format: VfxFormat)
     /** The ad-free pass keeps this format from showing now (PROTOCOL.md, "pass"). */
     fun passBlocks(format: VfxFormat): Boolean = false
+    /** Rewarded ad verification: (user ID, Google's custom data) for this placement, or null when it is off. */
+    fun rewardCheck(p: Placement): Pair<String, String>? = null
 }
 
 /**
@@ -153,6 +155,7 @@ internal class FullScreenSlot(val name: String, private val env: SlotEnv) {
         state = "showing"
         env.fullScreenShowing = true
         val src = source
+        if (p.format == VfxFormat.REWARDED || p.format == VfxFormat.REWARDED_INTERSTITIAL) env.rewardCheck(p)?.let { (u, c) -> try { a.setRewardCheck(u, c) } catch (_: Throwable) {} }
         a.show(activity!!, OnMain(env, object : FullScreenListener {
             override fun onShown() {
                 env.pacer.recordShow(p)

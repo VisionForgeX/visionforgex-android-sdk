@@ -61,6 +61,8 @@ public interface EngineFullScreenAd {
     public val source: String?
     public fun show(activity: Activity, listener: FullScreenListener)
     public fun destroy() {}
+    /** Rewarded formats: Google's server-side verification options, set just before show (user ID, custom data). */
+    public fun setRewardCheck(userId: String, customData: String) {}
 }
 
 public interface FullScreenListener {

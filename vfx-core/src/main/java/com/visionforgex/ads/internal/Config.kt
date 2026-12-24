@@ -69,6 +69,8 @@ internal data class Config(
     val adidSend: Boolean = false,
     /** Shared pacing with the app's web pages (PROTOCOL.md, "web"): off unless the platform switched it on for this app. */
     val webPace: Boolean = false,
+    /** Rewarded ad verification (PROTOCOL.md, "ssv"): the app's tag for Google's custom data; empty unless the platform switched it on for this app. */
+    val ssvTag: String = "",
 )
 
 internal object ConfigParser {
@@ -120,9 +122,11 @@ internal object ConfigParser {
             adidSend = o.optJSONObject("adid")?.optBoolean("send", false) == true,
             pass = PassParser.parse(o.optJSONObject("pass")),
             webPace = o.optJSONObject("web")?.optBoolean("pace", false) == true,
+            ssvTag = o.optJSONObject("ssv")?.takeIf { it.optBoolean("on", false) }?.optString("tag")?.takeIf { SSV_TAG.matches(it) } ?: "",
         )
     }
 
+    private val SSV_TAG = Regex("^a\\d{1,11}$")
     private val STORED_ID = Regex("^[A-Za-z0-9_.-]{1,80}$")
     /** The Prebid block, or null when it is absent or not usable (no address, no stored request): then nothing is bid for. */
     private fun prebid(b: JSONObject?): PrebidSettings? {

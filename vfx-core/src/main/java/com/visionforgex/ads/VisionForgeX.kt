@@ -56,6 +56,7 @@ public object VisionForgeX {
         val s = Sdk(app, appKey.trim(), options, engine)
         sdk = s
         takePendingWeb(s)
+        pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }
         s.addListener { st ->
             if (st.ready) markReady()
             listener?.onReady(st)
@@ -86,6 +87,19 @@ public object VisionForgeX {
         if (!Regex("^[a-z0-9_]{1,20}$").matches(key) || key.startsWith("vfx_")) { VLog.w("Key-value \"$key\" not used: lowercase letters, digits and _, at most 20, not starting with vfx_."); return }
         sdk?.setAppKeyValue(key, value?.take(40))
     }
+
+    /**
+     * Rewarded ad verification: the app's own name for the player (and, optionally, its own data, up to 256 characters),
+     * which Google sends back with every verified reward so the game's server knows whom to reward. Used only when the
+     * platform has rewarded ad verification on for this app; call it when the player signs in, and again with null on
+     * sign-out. Never put an email address or anything personal in it: an ID of your own.
+     */
+    @JvmStatic @JvmOverloads public fun setRewardUser(userId: String?, customData: String? = null) {
+        val (u, c) = com.visionforgex.ads.internal.RewardCheck.clean(userId, customData)
+        val s = sdk ?: run { pendingRewardUser = u to c; return }
+        s.setRewardUser(u, c)
+    }
+    @Volatile private var pendingRewardUser: Pair<String, String>? = null
 
     /** Whether the app must offer a "Privacy options" button (users in the EEA, UK, Switzerland, some US states). */
     @JvmStatic public fun isPrivacyOptionsRequired(): Boolean { val s = sdk ?: return false; return s.engine.consent?.privacyOptionsRequired(s.app) == true }
@@ -184,8 +198,8 @@ public object VisionForgeX {
     }
 
     /** Tests only: forget everything. */
-    internal fun resetForTests() { sdk = null; ready = false; waiting.clear(); pendingWeb.clear() }
-    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); s.addListener { if (it.ready) markReady() }; s.start(current) }
+    internal fun resetForTests() { sdk = null; pendingRewardUser = null; ready = false; waiting.clear(); pendingWeb.clear() }
+    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }; s.addListener { if (it.ready) markReady() }; s.start(current) }
 
     // an app has one of the two (vfx-ads-nextgen or vfx-ads): Google's two SDKs cannot sit in one app
     private val ENGINES = listOf("com.visionforgex.ads.nextgen.NextGenEngine", "com.visionforgex.ads.gma.GmaEngine")
