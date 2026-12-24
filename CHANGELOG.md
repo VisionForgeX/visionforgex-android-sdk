@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.6.0 (24 Dec 2026)
 
 - **Lifetime value** (off unless the platform's settings carry an `ltv` block, PROTOCOL.md): each events batch's header
   then carries the app's own install time (`it`, so the platform tells new installs from users updating the app) and
