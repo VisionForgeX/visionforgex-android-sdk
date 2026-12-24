@@ -168,7 +168,9 @@ internal object ConfigParser {
             collapsible = p.optString("collapsible").let { if (it == "top" || it == "bottom") it else "" },
             template = p.optString("template").let { if (it == "small") "small" else "medium" },
             autoShow = f == VfxFormat.APP_OPEN && p.optBoolean("autoShow", false),
-            prebidImp = if (f == VfxFormat.BANNER || f == VfxFormat.INTERSTITIAL) p.optJSONObject("prebid")?.optString("imp")?.takeIf { STORED_ID.matches(it) } ?: "" else "",
+            // 1.7.0: every format but native (banner, interstitial, rewarded, rewarded interstitial, app open; a video win is a VAST
+            // creative Google's SDK plays itself). Native needs the SDK to draw the winning bid: not in this version.
+            prebidImp = if (f != VfxFormat.NATIVE) p.optJSONObject("prebid")?.optString("imp")?.takeIf { STORED_ID.matches(it) } ?: "" else "",
         )
     }
 }

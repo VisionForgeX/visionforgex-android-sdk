@@ -205,6 +205,18 @@ class FullScreenSlotTest {
         assertFalse(engine.requests[2].kv.containsKey("vfx_fl"))
     }
 
+    @Test fun rewardedAndAppOpenAreBidForTheSameWay() {   // 1.7.0
+        for (f in listOf(VfxFormat.REWARDED, VfxFormat.REWARDED_INTERSTITIAL, VfxFormat.APP_OPEN)) {
+            engine.requests.clear()
+            env.cfg = config(plBid().copy(format = f, prebidImp = "imp-" + f.wire))
+            var asked: Placement? = null
+            env.prebidAsk = { p, done -> asked = p; done(mapOf("hb_pb" to "2.40", "hb_format" to "video", "hb_cache_id" to "abc-123")) }
+            FullScreenSlot("lv", env).load()
+            assertEquals(f.wire + ": the runner is asked with this placement's imp", "imp-" + f.wire, asked?.prebidImp)
+            assertEquals(f.wire + ": the winner's keys (a video one too) go to Google", mapOf("vfx_pl" to "lv", "hb_pb" to "2.40", "hb_format" to "video", "hb_cache_id" to "abc-123"), engine.requests[0].kv)
+        }
+    }
+
     @Test fun noBidsMeansGoogleAloneAsBefore() {
         env.cfg = config(plBid())
         env.prebidAsk = { _, done -> done(emptyMap()) }
