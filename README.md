@@ -42,10 +42,10 @@ dependencyResolutionManagement {
 ```kotlin
 dependencies {
     // Google's GMA Next-Gen SDK (Google's preferred Android SDK since July 2026): recommended for new apps
-    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.5.0")
+    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.6.0")
 
     // or Google Mobile Ads 25.x (supported until 30 Jun 2027, retired 30 Jun 2028)
-    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.5.0")
+    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.6.0")
 }
 ```
 
@@ -198,6 +198,21 @@ Use an ID of your own, never an email address. Keep rewarding the player in `onR
 checks each reward against the one VisionForgeX sends. Nothing changes until rewarded ad verification is switched on for
 the app on apps.visionforgex.com, where its page shows the address to give Ad Manager and how your server checks the
 signature.
+
+## Lifetime value (1.6.0)
+
+VisionForgeX shows what a new user is worth from ads, day by day after install (D0 to D90), by country, app version and
+traffic source. Nothing to code for it to count. To know each install's traffic source, either tell the SDK what your
+attribution tool found:
+
+```kotlin
+VisionForgeX.setTrafficSource("meta", "summer_sale")   // e.g. from AppsFlyer's or Adjust's attribution callback
+```
+
+or let the SDK read Google Play's install referrer, which it does by itself when the app has Google's Install Referrer
+library (AppsFlyer, Adjust and Firebase already bring it; otherwise add
+`implementation("com.android.installreferrer:installreferrer:2.2")`). Only the source and campaign names are sent. It all
+starts once lifetime value is switched on for the app on apps.visionforgex.com.
 
 ## Checking it
 

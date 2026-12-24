@@ -11,3 +11,9 @@
 -keep class com.adjust.sdk.AdjustAdRevenue { public <init>(...); public ** setRevenue(...); public ** setAdRevenueUnit(...); public ** setAdRevenuePlacement(...); }
 -dontwarn com.appsflyer.**
 -dontwarn com.adjust.sdk.**
+# Google's Install Referrer library, used by name for lifetime value when the app has it (TrafficSource.kt).
+-keep class com.android.installreferrer.api.InstallReferrerClient { public *; }
+-keep class com.android.installreferrer.api.InstallReferrerClient$Builder { public *; }
+-keep class com.android.installreferrer.api.ReferrerDetails { public *; }
+-keep interface com.android.installreferrer.api.InstallReferrerStateListener { *; }
+-dontwarn com.android.installreferrer.**

@@ -139,6 +139,7 @@ internal class Sdk(
         if (sessionId.isNotEmpty() && !sesSent) sendSession()   // the first settings of an install arrive after its session began
         syncWeb()
         refreshAdId()
+        if (c.ltvOn) try { TrafficSource.readReferrerOnce(app, store) } catch (_: Throwable) {}
         scheduleFlush()
     }
 
@@ -422,14 +423,18 @@ internal class Sdk(
     @Volatile private var rewardUser = ""
     @Volatile private var rewardData = ""
     fun setRewardUser(userId: String, customData: String) { rewardUser = userId; rewardData = customData }
+    fun setTrafficSource(source: String?, campaign: String?) = TrafficSource.setApp(store, source, campaign)
     fun setAppKeyValue(k: String, v: String?) { if (v == null) appKv.remove(k) else appKv[k] = v }
 
     // ---------------------------------------------------------------- events
 
     private fun header(): EventLog.Header {
         val av = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        val ltv = config?.ltvOn == true
+        val installed = if (ltv) try { app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime } catch (e: Exception) { 0L } else 0L
+        val (src, cmp) = if (ltv) TrafficSource.current(store) else ("" to "")
         return EventLog.Header(key, installId, sessionId, BuildConfig.VFX_VERSION, av, Build.VERSION.RELEASE ?: "", (Build.MANUFACTURER + " " + Build.MODEL).trim().take(60),
-            Locale.getDefault().country.take(2), config?.ab ?: "", config?.sample ?: 1.0, engine.name, if (config?.adidSend == true) adid else "")
+            Locale.getDefault().country.take(2), config?.ab ?: "", config?.sample ?: 1.0, engine.name, if (config?.adidSend == true) adid else "", installed, src, cmp)
     }
 
     fun flushNow() {

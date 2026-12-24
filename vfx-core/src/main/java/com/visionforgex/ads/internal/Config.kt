@@ -71,6 +71,8 @@ internal data class Config(
     val webPace: Boolean = false,
     /** Rewarded ad verification (PROTOCOL.md, "ssv"): the app's tag for Google's custom data; empty unless the platform switched it on for this app. */
     val ssvTag: String = "",
+    /** Lifetime value (PROTOCOL.md, "ltv"): the app's install time and traffic source in each batch's header; off unless the platform switched it on. */
+    val ltvOn: Boolean = false,
 )
 
 internal object ConfigParser {
@@ -122,6 +124,7 @@ internal object ConfigParser {
             adidSend = o.optJSONObject("adid")?.optBoolean("send", false) == true,
             pass = PassParser.parse(o.optJSONObject("pass")),
             webPace = o.optJSONObject("web")?.optBoolean("pace", false) == true,
+            ltvOn = o.optJSONObject("ltv")?.optBoolean("on", false) == true,
             ssvTag = o.optJSONObject("ssv")?.takeIf { it.optBoolean("on", false) }?.optString("tag")?.takeIf { SSV_TAG.matches(it) } ?: "",
         )
     }

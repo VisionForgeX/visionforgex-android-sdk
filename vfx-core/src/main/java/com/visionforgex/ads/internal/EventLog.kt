@@ -15,7 +15,7 @@ internal class EventLog(
     private val io: (Runnable) -> Unit,
     private val send: (url: String, json: String) -> HttpResult = { u, j -> Http.postJson(u, j) },
 ) {
-    class Header(val key: String, val install: String, val session: String, val sdk: String, val appVersion: String, val os: String, val device: String, val country: String, val ab: String, val sample: Double, val engine: String = "", val adid: String = "")
+    class Header(val key: String, val install: String, val session: String, val sdk: String, val appVersion: String, val os: String, val device: String, val country: String, val ab: String, val sample: Double, val engine: String = "", val adid: String = "", val installTime: Long = 0, val source: String = "", val campaign: String = "")
 
     private val lock = Any()
     private val pending = ArrayList<JSONObject>()
@@ -60,6 +60,7 @@ internal class EventLog(
                     .put("av", header.appVersion).put("os", header.os).put("dev", header.device).put("c", header.country).put("ab", header.ab).put("sr", header.sample)
                     .apply { if (header.engine.isNotEmpty()) put("eng", header.engine) }
                     .apply { if (header.adid.isNotEmpty()) put("adid", header.adid) }
+                    .apply { if (header.installTime > 0) put("it", header.installTime); if (header.source.isNotEmpty()) { put("src", header.source); if (header.campaign.isNotEmpty()) put("cmp", header.campaign) } }
                     .put("e", JSONArray(batch))
                 val r = send(url, body.toString())
                 if (r.code in 200..499) {
