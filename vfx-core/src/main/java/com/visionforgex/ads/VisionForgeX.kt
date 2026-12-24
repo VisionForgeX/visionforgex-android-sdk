@@ -57,6 +57,7 @@ public object VisionForgeX {
         sdk = s
         takePendingWeb(s)
         pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }
+        pendingTrafficSource?.let { (u, c) -> s.setTrafficSource(u, c); pendingTrafficSource = null }
         s.addListener { st ->
             if (st.ready) markReady()
             listener?.onReady(st)
@@ -100,6 +101,18 @@ public object VisionForgeX {
         s.setRewardUser(u, c)
     }
     @Volatile private var pendingRewardUser: Pair<String, String>? = null
+
+    /**
+     * Lifetime value: where this install came from, when the app knows it (e.g. "meta" and the campaign's name, from its
+     * AppsFlyer or Adjust attribution). Kept on the device; sent only when the platform has lifetime value on for the
+     * app. Without it, on Android, Google Play's install referrer is used (if the app has Google's Install Referrer
+     * library). Null removes it.
+     */
+    @JvmStatic @JvmOverloads public fun setTrafficSource(source: String?, campaign: String? = null) {
+        val s = sdk ?: run { pendingTrafficSource = source to campaign; return }
+        s.setTrafficSource(source, campaign)
+    }
+    @Volatile private var pendingTrafficSource: Pair<String?, String?>? = null
 
     /** Whether the app must offer a "Privacy options" button (users in the EEA, UK, Switzerland, some US states). */
     @JvmStatic public fun isPrivacyOptionsRequired(): Boolean { val s = sdk ?: return false; return s.engine.consent?.privacyOptionsRequired(s.app) == true }
@@ -198,8 +211,8 @@ public object VisionForgeX {
     }
 
     /** Tests only: forget everything. */
-    internal fun resetForTests() { sdk = null; pendingRewardUser = null; ready = false; waiting.clear(); pendingWeb.clear() }
-    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }; s.addListener { if (it.ready) markReady() }; s.start(current) }
+    internal fun resetForTests() { sdk = null; pendingRewardUser = null; pendingTrafficSource = null; ready = false; waiting.clear(); pendingWeb.clear() }
+    internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }; pendingTrafficSource?.let { (u, c) -> s.setTrafficSource(u, c); pendingTrafficSource = null }; s.addListener { if (it.ready) markReady() }; s.start(current) }
 
     // an app has one of the two (vfx-ads-nextgen or vfx-ads): Google's two SDKs cannot sit in one app
     private val ENGINES = listOf("com.visionforgex.ads.nextgen.NextGenEngine", "com.visionforgex.ads.gma.GmaEngine")

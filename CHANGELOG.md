@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- **Lifetime value** (off unless the platform's settings carry an `ltv` block, PROTOCOL.md): each events batch's header
+  then carries the app's own install time (`it`, so the platform tells new installs from users updating the app) and
+  the install's traffic source and campaign (`src`, `cmp`). New `VisionForgeX.setTrafficSource(source, campaign)` for the
+  app's own attribution; otherwise Google Play's install referrer, read once when the app has Google's Install Referrer
+  library (found by name: the SDK adds no dependency and no permission). Without the block, nothing changes.
+
 ## 1.5.0 (24 Dec 2026)
 
 - **Rewarded ad verification** (off unless the platform's settings carry an `ssv` block, PROTOCOL.md): new
