@@ -41,6 +41,8 @@ internal class TvAdEvents(
     private val listener: () -> VfxTvListener?,
     private val onStarted: () -> Unit = {},
     private val host: () -> TvHost? = { TvAccess.host() },
+    /** The ad became skippable: the player gives IMA's skip button the remote's focus. */
+    private val onSkippable: () -> Unit = {},
 ) {
     var played: Int = 0; private set
     var started: Boolean = false; private set
@@ -63,7 +65,8 @@ internal class TvAdEvents(
                 listener()?.onAdStarted()
             }
             AdEvent.AdEventType.COMPLETED -> { send("close", mapOf("done" to 1)); listener()?.onAdCompleted() }
-            AdEvent.AdEventType.SKIPPED -> { send("close", mapOf("done" to 0)); listener()?.onAdCompleted() }
+            AdEvent.AdEventType.SKIPPED -> { send("close", mapOf("done" to 0)); listener()?.onAdSkipped() }
+            AdEvent.AdEventType.SKIPPABLE_STATE_CHANGED -> onSkippable()
             AdEvent.AdEventType.CLICKED -> send("click")
             AdEvent.AdEventType.AD_BREAK_FETCH_ERROR -> { send("req"); send("nofill", mapOf("err" to "fetch")) }
             AdEvent.AdEventType.LOG -> {

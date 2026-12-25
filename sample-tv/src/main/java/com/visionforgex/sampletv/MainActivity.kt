@@ -6,10 +6,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,11 +31,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * The TV demo's one screen, for the remote: a video with the platform's breaks inside it (or Ad Manager's ad rules), a
  * break on its own, and every ad event as it happens. With the placeholder key it plays Google's sample ad tags.
+ * Debug builds also take settings from the launch (extra "vfx_settings", for the emulator tests) and a full-screen
+ * "showcase" layout (extra "showcase", for the preview recording).
  */
 class MainActivity : Activity() {
     lateinit var player: VfxTvPlayerView
         private set
     private lateinit var log: TextView
+    private lateinit var badge: TextView
     private val time = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -43,36 +48,55 @@ class MainActivity : Activity() {
         events.clear()
         val key = BuildConfig.VFX_APP_KEY
         val demo = key.removePrefix("vfx_").all { it == '0' }
-        VisionForgeX.initialize(this, key, VfxOptions.Builder().baseUrl(BuildConfig.VFX_BASE_URL).apply { if (demo) googleDemoAds() }.build())
+        val given = if (BuildConfig.DEBUG) intent.getStringExtra("vfx_settings") else null
+        val showcase = BuildConfig.DEBUG && intent.getBooleanExtra("showcase", false)
+        VisionForgeX.initialize(this, key, VfxOptions.Builder().baseUrl(BuildConfig.VFX_BASE_URL).apply {
+            when { given != null -> settingsForTesting(given); demo -> googleDemoAds() }
+        }.build())
+
+        player = VfxTvPlayerView(this).apply { setBackgroundColor(Color.BLACK) }
+        player.listener = object : VfxTvListener {
+            override fun onNoAds(reason: String) { record("no ads: $reason") }
+            override fun onBreakStarted(position: String) { record("break started: $position @" + (player.player?.contentPosition ?: 0) + "ms"); showBadge(position) }
+            override fun onBreakEnded(adsPlayed: Int) { record("break ended: $adsPlayed ads"); badge.visibility = View.GONE }
+            override fun onAdStarted() { record("ad started") }
+            override fun onAdCompleted() { record("ad completed") }
+            override fun onAdSkipped() { record("ad skipped") }
+            override fun onAdError(code: Int, message: String) { record("ad error $code: $message") }
+        }
+        badge = TextView(this).apply {
+            textSize = 15f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); visibility = View.GONE
+            background = GradientDrawable().apply { setColor(Color.parseColor("#CC8D5DD9")); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val stage = FrameLayout(this).apply {
+            addView(player, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(24), dp(20), 0, 0) })
+        }
+        log = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#D4D4D8")); typeface = Typeface.MONOSPACE }
+        if (showcase) { setContentView(stage); return }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#0B0B12")); setPadding(dp(32), dp(24), dp(32), dp(24)) }
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        side.addView(TextView(this).apply { text = "VisionForgeX TV"; textSize = 22f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD) })
         side.addView(TextView(this).apply {
-            text = "VisionForgeX TV"; textSize = 22f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD)
-        })
-        side.addView(TextView(this).apply {
-            text = (if (demo) "Google's sample ads" else "Settings from apps.visionforgex.com") + " · SDK " + VisionForgeX.VERSION
+            text = (if (demo || given != null) "Google's sample ads" else "Settings from apps.visionforgex.com") + " · SDK " + VisionForgeX.VERSION
             textSize = 13f; setTextColor(Color.parseColor("#A1A1AA")); setPadding(0, dp(4), 0, dp(16))
         })
         side.addView(button("Movie · our breaks") { playMovie("tv_movie") })
         side.addView(button("Movie · Ad Manager's ad rules") { playMovie("tv_rules") })
         side.addView(button("A break on its own") { showBreak("tv_break") })
-        log = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#D4D4D8")); typeface = Typeface.MONOSPACE }
         side.addView(ScrollView(this).apply { addView(log); setPadding(0, dp(16), 0, 0) }, LinearLayout.LayoutParams(dp(300), 0, 1f))
         root.addView(side, LinearLayout.LayoutParams(dp(320), LinearLayout.LayoutParams.MATCH_PARENT))
-
-        player = VfxTvPlayerView(this).apply { setBackgroundColor(Color.BLACK) }
-        player.listener = object : VfxTvListener {
-            override fun onNoAds(reason: String) { record("no ads: $reason") }
-            override fun onBreakStarted(position: String) { record("break started: $position") }
-            override fun onBreakEnded(adsPlayed: Int) { record("break ended: $adsPlayed ads") }
-            override fun onAdStarted() { record("ad started") }
-            override fun onAdCompleted() { record("ad completed") }
-            override fun onAdError(code: Int, message: String) { record("ad error $code: $message") }
-        }
-        root.addView(player, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = dp(24) })
+        root.addView(stage, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = dp(24) })
         setContentView(root)
         side.getChildAt(2).requestFocus()
+    }
+
+    /** The label over the player while a break plays (the preview shows which break it is). */
+    private fun showBadge(position: String) {
+        badge.text = when (position) { "pre" -> "Pre-roll"; "mid" -> "Mid-roll"; "post" -> "Post-roll"; else -> "Ad break" }
+        badge.visibility = View.VISIBLE
     }
 
     /** A focusable button that shows where the remote is. */
@@ -88,10 +112,10 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    fun playMovie(placement: String) {
+    @JvmOverloads
+    fun playMovie(placement: String, url: String = SAMPLE_VIDEO, cuePointsMs: LongArray = LongArray(0), videoId: String = "") {
         record("play $placement")
-        player.play(placement, VfxTvContent(MediaItem.fromUri(SAMPLE_VIDEO), videoId = "demo-video"))
-        player.visibility = View.VISIBLE
+        player.play(placement, VfxTvContent(MediaItem.fromUri(url), cuePointsMs = cuePointsMs, videoId = videoId))
     }
 
     fun showBreak(placement: String) {
@@ -104,16 +128,25 @@ class MainActivity : Activity() {
         })
     }
 
+    /** For the tests: the video's position and length, and a seek (not during a break). */
+    fun contentPosition(): Long = player.player?.contentPosition ?: 0L
+    fun contentDuration(): Long = player.player?.contentDuration ?: 0L
+    fun seekContent(ms: Long) { player.player?.seekTo(ms) }
+
     private fun record(s: String) {
         events.add(s)
-        android.util.Log.i("VfxTvDemo", s)   // the emulator test's proof in CI's log
+        timeline.add((SystemClock.elapsedRealtime() - started) to s)
+        android.util.Log.i("VfxTvDemo", s)   // the emulator tests' proof in CI's log
         runOnUiThread { log.text = time.format(Date()) + "  " + s + "\n" + log.text }
     }
 
     companion object {
-        /** Google's public sample video, the one Google's own IMA samples play. */
-        const val SAMPLE_VIDEO = "https://storage.googleapis.com/gvabox/media/samples/stock.mp4"
-        /** Everything the screen heard, for the emulator test. */
+        /** Big Buck Bunny (© Blender Foundation, CC BY 3.0), the public sample Google's own player samples stream. */
+        const val SAMPLE_VIDEO = "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        /** Everything the screen heard, for the emulator tests. */
         val events: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
+        /** The same, with when (ms since [started]), for the preview's captions. */
+        val timeline: CopyOnWriteArrayList<Pair<Long, String>> = CopyOnWriteArrayList()
+        @Volatile var started: Long = SystemClock.elapsedRealtime()
     }
 }

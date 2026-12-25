@@ -51,7 +51,7 @@ public class VfxTvPlayerView @JvmOverloads constructor(context: Context, attrs: 
     private var playId = 0
     private var wasPlaying = false
     private var lifecycle: Application.ActivityLifecycleCallbacks? = null
-    private val events = TvAdEvents(placement = { placement }, listener = { listener })
+    private val events = TvAdEvents(placement = { placement }, listener = { listener }, onSkippable = { adsLoader?.focusSkipButton() })
 
     /** Plays [content] in [placement], with its breaks. Call on the main thread; calling again plays the new video. */
     public fun play(placement: String, content: VfxTvContent) {

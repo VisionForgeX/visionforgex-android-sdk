@@ -28,7 +28,10 @@ public interface VfxTvListener {
     /** The break ended after [adsPlayed] ads: the video plays on. */
     public fun onBreakEnded(adsPlayed: Int) {}
     public fun onAdStarted() {}
+    /** The ad played to its end. */
     public fun onAdCompleted() {}
+    /** The viewer skipped the ad (a skippable ad: IMA's skip button has the remote's focus). */
+    public fun onAdSkipped() {}
     /** An ad could not load or play (Google's IMA error code); the break or the video goes on. */
     public fun onAdError(code: Int, message: String) {}
 }
