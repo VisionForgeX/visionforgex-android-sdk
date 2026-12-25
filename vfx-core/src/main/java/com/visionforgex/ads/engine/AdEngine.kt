@@ -44,10 +44,14 @@ public class EngineSettings(
     public val testDeviceIds: List<String>,
 )
 
-/** One request: the key-values, and banner-only extras. */
+/**
+ * One request: the key-values, and extras. [collapsible]: banners only. [customFormatId] (1.8.0): native only, Ad Manager's
+ * custom native format to accept too (the Prebid native format); "": Google's native ads alone, as before.
+ */
 public class EngineRequest(
     public val keyValues: Map<String, String>,
     public val collapsible: String = "",
+    public val customFormatId: String = "",
 )
 
 public interface FullScreenLoadCallback {
@@ -96,6 +100,20 @@ public interface BannerListener {
 public interface NativeLoadCallback {
     public fun onLoaded(ad: EngineNativeAd)
     public fun onFailed(code: Int, message: String)
+    /** A custom native ad of the requested [EngineRequest.customFormatId] (1.8.0). An engine without them never calls it. */
+    public fun onCustomLoaded(ad: EngineCustomNativeAd) { ad.destroy(); onFailed(3, "custom native ads are not handled") }
+}
+
+/**
+ * A custom native ad from Ad Manager (1.8.0): the Prebid native format, whose text variable tells the SDK the winning bid
+ * is Prebid's. The SDK draws the bid itself, and tells Ad Manager of the impression and the click so it counts them.
+ */
+public interface EngineCustomNativeAd {
+    public val formatId: String
+    public fun text(asset: String): String?
+    public fun recordImpression()
+    public fun performClick(asset: String)
+    public fun destroy()
 }
 
 /** A loaded native ad, drawn into one of the SDK's layouts ("small" or "medium") by the engine. */

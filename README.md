@@ -42,10 +42,10 @@ dependencyResolutionManagement {
 ```kotlin
 dependencies {
     // Google's GMA Next-Gen SDK (Google's preferred Android SDK since July 2026): recommended for new apps
-    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.7.0")
+    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads-nextgen:1.8.0")
 
     // or Google Mobile Ads 25.x (supported until 30 Jun 2027, retired 30 Jun 2028)
-    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.7.0")
+    // implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads:1.8.0")
 }
 ```
 

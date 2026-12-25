@@ -36,7 +36,10 @@ class FakeEngine : AdEngine {
     override fun apply(settings: EngineSettings) {}
     override fun loadFullScreen(context: Context, format: VfxFormat, unit: String, request: EngineRequest, callback: FullScreenLoadCallback) { requests.add(Req(unit, request.keyValues, callback)) }
     override fun newBanner(context: Context, unit: String, widthDp: Int, listener: BannerListener): EngineBanner = throw UnsupportedOperationException()
-    override fun loadNative(context: Context, unit: String, request: EngineRequest, callback: NativeLoadCallback) {}
+    /** Native requests, kept for the test to answer (1.8.0). */
+    class NReq(val unit: String, val request: EngineRequest, val cb: NativeLoadCallback)
+    val nativeRequests = ArrayList<NReq>()
+    override fun loadNative(context: Context, unit: String, request: EngineRequest, callback: NativeLoadCallback) { nativeRequests.add(NReq(unit, request, callback)) }
     /** The verification options set on ads before show, in order. */
     val rewardChecks = ArrayList<Pair<String, String>>()
     fun ad(src: String = "Google AdMob") = object : EngineFullScreenAd {
@@ -74,6 +77,10 @@ internal class FakeEnv(override val engine: FakeEngine, var cfg: Config?) : Slot
     /** Prebid: the test answers when it likes (null: not bid for). */
     var prebidAsk: ((Placement, (Map<String, String>) -> Unit) -> Unit)? = null
     override fun prebid(placement: Placement, done: (Map<String, String>) -> Unit) { prebidAsk?.invoke(placement, done) ?: done(emptyMap()) }
+    /** Prebid with the whole bid (1.8.0, native): the test answers when it likes (null: not bid for). */
+    var prebidFullAsk: ((Placement, (Prebid.Result?) -> Unit) -> Unit)? = null
+    val prebidFullAsked = ArrayList<String>()
+    override fun prebidFull(placement: Placement, done: (Prebid.Result?) -> Unit) { prebidFullAsked.add(placement.name); prebidFullAsk?.invoke(placement, done) ?: done(null) }
     fun advance(ms: Long) { t += ms; runDue() }
     private var running = false
     private fun runDue() { if (running) return; running = true; while (true) { val due = queue.filter { it.first <= t }.minByOrNull { it.first } ?: break; queue.remove(due); due.second.run() }; running = false }

@@ -23,6 +23,7 @@ import com.google.android.gms.ads.admanager.AdManagerInterstitialAdLoadCallback
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdOptions
+import com.google.android.gms.ads.nativead.NativeCustomFormatAd
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
@@ -34,6 +35,7 @@ import com.visionforgex.ads.engine.BannerListener
 import com.visionforgex.ads.engine.ConsentEngine
 import com.visionforgex.ads.engine.EngineBanner
 import com.visionforgex.ads.engine.EngineFullScreenAd
+import com.visionforgex.ads.engine.EngineCustomNativeAd
 import com.visionforgex.ads.engine.EngineNativeAd
 import com.visionforgex.ads.engine.EngineRequest
 import com.visionforgex.ads.engine.EngineSettings
@@ -116,11 +118,15 @@ public class GmaEngine : AdEngine {
 
     override fun loadNative(context: Context, unit: String, request: EngineRequest, callback: NativeLoadCallback) {
         var loaded: Native? = null
+        var custom = false
         try {
-            val loader = AdLoader.Builder(context, unit)
+            val builder = AdLoader.Builder(context, unit)
                 .forNativeAd { ad -> loaded = Native(ad).also(callback::onLoaded) }
+            // 1.8.0: the Prebid native format too, when the SDK asks for it (a Prebid bid is on the request)
+            if (request.customFormatId.isNotEmpty()) builder.forCustomFormatAd(request.customFormatId, { ad -> custom = true; callback.onCustomLoaded(GmaCustomNative(ad)) }, null)
+            val loader = builder
                 .withAdListener(object : AdListener() {
-                    override fun onAdFailedToLoad(e: LoadAdError) { if (loaded == null) callback.onFailed(e.code, e.message) }
+                    override fun onAdFailedToLoad(e: LoadAdError) { if (loaded == null && !custom) callback.onFailed(e.code, e.message) }
                     // a native ad's impressions and clicks come here, not through the view
                     override fun onAdImpression() { loaded?.listener?.onImpression() }
                     override fun onAdClicked() { loaded?.listener?.onClicked() }
@@ -230,6 +236,15 @@ internal object BannerSizes {
     }
     /** The next tier to try after a failure, or null to report it: only "no fill" (3) and "invalid request" (1) step down. */
     fun next(t: Int, code: Int): Int? = if ((code == 3 || code == 1) && t < LAST) t + 1 else null
+}
+
+/** Ad Manager's custom native ad (the Prebid native format), for the SDK to draw from the winning bid. */
+internal class GmaCustomNative(private val ad: NativeCustomFormatAd) : EngineCustomNativeAd {
+    override val formatId: String get() = ad.customFormatId ?: ""
+    override fun text(asset: String): String? = ad.getText(asset)?.toString()
+    override fun recordImpression() = ad.recordImpression()
+    override fun performClick(asset: String) = ad.performClick(asset)
+    override fun destroy() = ad.destroy()
 }
 
 internal class Native(private val ad: NativeAd) : EngineNativeAd {

@@ -37,7 +37,9 @@ internal data class Placement(
 )
 
 /** Where and how to ask for bids (PROTOCOL.md, "prebid"); absent unless the platform turned it on for this app. */
-internal data class PrebidSettings(val url: String, val request: String, val timeoutMs: Long, val breakerFailures: Int, val breakerPauseSec: Int)
+internal data class PrebidSettings(val url: String, val request: String, val timeoutMs: Long, val breakerFailures: Int, val breakerPauseSec: Int,
+    /** Ad Manager's custom native format a Prebid native win comes back as (1.8.0); "": native placements are not bid for. */
+    val nativeFormat: String = "")
 
 /** The settings from the platform (PROTOCOL.md section 1), checked and kept within safe bounds. */
 internal data class Config(
@@ -138,7 +140,8 @@ internal object ConfigParser {
         val request = b.optString("request")
         if (!(url.startsWith("https://") || url.startsWith("http://")) || !STORED_ID.matches(request)) return null
         val br = b.optJSONObject("breaker") ?: JSONObject()
-        return PrebidSettings(url, request, b.optLong("timeoutMs", 800).coerceIn(100, 3000), br.optInt("failures", 3).coerceIn(1, 20), br.optInt("pauseSec", 600).coerceIn(30, 3600))
+        return PrebidSettings(url, request, b.optLong("timeoutMs", 800).coerceIn(100, 3000), br.optInt("failures", 3).coerceIn(1, 20), br.optInt("pauseSec", 600).coerceIn(30, 3600),
+            b.optString("nativeFormat").takeIf { Regex("^[0-9]{1,20}$").matches(it) }.orEmpty())
     }
 
     private fun placement(name: String, f: VfxFormat, p: JSONObject): Placement {
@@ -168,9 +171,9 @@ internal object ConfigParser {
             collapsible = p.optString("collapsible").let { if (it == "top" || it == "bottom") it else "" },
             template = p.optString("template").let { if (it == "small") "small" else "medium" },
             autoShow = f == VfxFormat.APP_OPEN && p.optBoolean("autoShow", false),
-            // 1.7.0: every format but native (banner, interstitial, rewarded, rewarded interstitial, app open; a video win is a VAST
-            // creative Google's SDK plays itself). Native needs the SDK to draw the winning bid: not in this version.
-            prebidImp = if (f != VfxFormat.NATIVE) p.optJSONObject("prebid")?.optString("imp")?.takeIf { STORED_ID.matches(it) } ?: "" else "",
+            // Every format (1.7.0: a video win is a VAST creative Google's SDK plays itself; 1.8.0: native, which the SDK draws
+            // from the winning bid when Ad Manager returns the Prebid native format, so a native one is used only with nativeFormat).
+            prebidImp = p.optJSONObject("prebid")?.optString("imp")?.takeIf { STORED_ID.matches(it) } ?: "",
         )
     }
 }

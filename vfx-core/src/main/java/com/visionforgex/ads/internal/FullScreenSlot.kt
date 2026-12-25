@@ -24,6 +24,8 @@ internal interface SlotEnv {
     fun keyValues(placement: Placement): Map<String, String>
     /** Asks the Prebid Server for bids (when the settings say so) and answers once with the winning bid's keys, or with none. */
     fun prebid(placement: Placement, done: (Map<String, String>) -> Unit) { done(emptyMap()) }
+    /** The same auction, answered with the whole winning bid (keys and markup), or null (1.8.0: for native). */
+    fun prebidFull(placement: Placement, done: (Prebid.Result?) -> Unit) { done(null) }
     fun event(type: String, p: Placement, fields: Map<String, Any?> = emptyMap())
     var fullScreenShowing: Boolean
     fun onFullScreenClosed(format: VfxFormat)

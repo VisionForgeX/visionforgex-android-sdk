@@ -29,6 +29,7 @@ import com.google.android.libraries.ads.mobile.sdk.common.ResponseInfo
 import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
 import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAd
 import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.nativead.CustomNativeAd
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoader
@@ -45,6 +46,7 @@ import com.visionforgex.ads.engine.BannerListener
 import com.visionforgex.ads.engine.ConsentEngine
 import com.visionforgex.ads.engine.EngineBanner
 import com.visionforgex.ads.engine.EngineFullScreenAd
+import com.visionforgex.ads.engine.EngineCustomNativeAd
 import com.visionforgex.ads.engine.EngineNativeAd
 import com.visionforgex.ads.engine.EngineRequest
 import com.visionforgex.ads.engine.EngineSettings
@@ -150,13 +152,16 @@ public class NextGenEngine : AdEngine {
     override fun newBanner(context: Context, unit: String, widthDp: Int, listener: BannerListener): EngineBanner = NgBanner(context, unit, widthDp, listener, main)
 
     override fun loadNative(context: Context, unit: String, request: EngineRequest, callback: NativeLoadCallback) {
-        val req = NativeAdRequest.Builder(unit, listOf(NativeAd.NativeAdType.NATIVE))
+        // 1.8.0: the Prebid native format too, when the SDK asks for it (a Prebid bid is on the request)
+        val custom = request.customFormatId.isNotEmpty()
+        val b = NativeAdRequest.Builder(unit, if (custom) listOf(NativeAd.NativeAdType.NATIVE, NativeAd.NativeAdType.CUSTOM_NATIVE) else listOf(NativeAd.NativeAdType.NATIVE))
             .setAdChoicesPlacement(AdChoicesPlacement.TOP_RIGHT)
             .setMediaAspectRatio(NativeAd.NativeMediaAspectRatio.LANDSCAPE)
-            .vfx(request).build()
+        val req = (if (custom) b.setCustomFormatIds(listOf(request.customFormatId)) else b).vfx(request).build()
         try {
             NativeAdLoader.load(req, object : NativeAdLoaderCallback {
                 override fun onNativeAdLoaded(nativeAd: NativeAd) = callback.onLoaded(NgNative(nativeAd))
+                override fun onCustomNativeAdLoaded(customNativeAd: CustomNativeAd) = callback.onCustomLoaded(NgCustomNative(customNativeAd))
                 override fun onAdFailedToLoad(adError: LoadAdError) = callback.onFailed(codeOf(adError), adError.message)
             })
         } catch (t: Throwable) { callback.onFailed(-2, "Google's Next-Gen SDK refused the request: ${t.message}") }
@@ -308,6 +313,15 @@ internal object BannerSizes {
     }
     /** The next tier after a failure, or null to report it: only "no fill" (3) and "invalid request" (1) step down. */
     fun next(t: Int, code: Int): Int? = if ((code == 3 || code == 1) && t < LAST) t + 1 else null
+}
+
+/** Ad Manager's custom native ad (the Prebid native format), for the SDK to draw from the winning bid. */
+internal class NgCustomNative(private val ad: CustomNativeAd) : EngineCustomNativeAd {
+    override val formatId: String get() = ad.customFormatId
+    override fun text(asset: String): String? = ad.getText(asset)
+    override fun recordImpression() = ad.recordImpression()
+    override fun performClick(asset: String) = ad.performClick(asset)
+    override fun destroy() { try { ad.destroy() } catch (_: Throwable) {} }
 }
 
 internal class NgNative(private val ad: NativeAd) : EngineNativeAd {

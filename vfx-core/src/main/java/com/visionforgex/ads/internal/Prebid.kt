@@ -12,7 +12,8 @@ import java.util.UUID
  *
  * What goes out: the stored ids, the device's kind, system, language and screen, the consent strings Google's consent form
  * left in the app's preferences (IAB TCF, US Privacy, GPP), and a random ID for the auction. No advertising ID, no location.
- * What comes back that is used: the winning bid's targeting keys (hb_pb, hb_bidder, hb_cache_id …), added to the Google request.
+ * What comes back that is used: the winning bid's targeting keys (hb_pb, hb_bidder, hb_cache_id …), added to the Google request,
+ * and, for a native placement (1.8.0), the winning bid's markup, which the SDK draws itself when Ad Manager picks it.
  */
 internal object Prebid {
     /** The consent signals the app holds in its preferences (the IAB's standard keys, written by Google's consent form). */
@@ -21,8 +22,11 @@ internal object Prebid {
     /** What the device says about itself. */
     class Device(val os: String, val osv: String, val make: String, val model: String, val tablet: Boolean, val language: String, val w: Int, val h: Int, val pxratio: Double, val ua: String)
 
-    /** The outcome of one auction. [result]: bid, nobid, timeout, error, skip. */
-    class Result(val result: String, val keys: Map<String, String>, val valueMicros: Long, val ms: Long) {
+    /**
+     * The outcome of one auction. [result]: bid, nobid, timeout, error, skip. [valueMicros]: the winning price (a CPM) in
+     * micros. [adm]: the winning bid's markup (1.8.0, used only for native), and [expSec] how long the bidder says it holds.
+     */
+    class Result(val result: String, val keys: Map<String, String>, val valueMicros: Long, val ms: Long, val adm: String = "", val expSec: Long = 0) {
         companion object { fun skip() = Result("skip", emptyMap(), 0, 0) }
     }
 
@@ -70,7 +74,7 @@ internal object Prebid {
                 t.keys().forEach { k -> if (KEY.matches(k)) t.optString(k).takeIf { VALUE.matches(it) }?.let { keys[k] = it } }
                 if (keys["hb_pb"] == null) continue   // without a price bucket no line item can match: not a usable bid
                 val micros = (b.optDouble("price", 0.0).coerceIn(0.0, 100.0) * 1_000_000).toLong()
-                return Result("bid", keys, micros, ms)
+                return Result("bid", keys, micros, ms, b.optString("adm").take(100_000), b.optLong("exp", 0).coerceIn(0, 86_400))
             }
         }
         return Result("nobid", emptyMap(), 0, ms)
@@ -107,20 +111,23 @@ internal class PrebidRunner(
 ) {
     val breaker = Prebid.Breaker()
 
-    fun run(cfg: Config, p: Placement, done: (Map<String, String>) -> Unit) {
+    fun run(cfg: Config, p: Placement, done: (Map<String, String>) -> Unit) = runFull(cfg, p) { r -> done(r?.keys ?: emptyMap()) }
+
+    /** The same auction, answered with the whole winning bid (its keys and markup), or null for no usable bid. */
+    fun runFull(cfg: Config, p: Placement, done: (Prebid.Result?) -> Unit) {
         val s = cfg.prebid
         // not bid for: not an event, nothing changes. (The platform never sends the block for these apps; this is a second lock.)
-        if (s == null || p.prebidImp.isEmpty() || cfg.test || cfg.child || cfg.underAge) { done(emptyMap()); return }
+        if (s == null || p.prebidImp.isEmpty() || cfg.test || cfg.child || cfg.underAge) { done(null); return }
         val sig = signals()
         val why = Prebid.mustSkip(sig) ?: if (breaker.open(now())) "breaker" else null
-        if (why != null) { event(p, Prebid.Result.skip(), why); done(emptyMap()); return }
+        if (why != null) { event(p, Prebid.Result.skip(), why); done(null); return }
         val started = now()
         var answered = false
         val body = Prebid.request(s, p.prebidImp, appVersion(), sdkVersion, device(), sig)
         fun finish(r: Prebid.Result) {
             breaker.record(r, now(), s)
             event(p, r, "")
-            done(if (r.result == "bid") r.keys else emptyMap())
+            done(if (r.result == "bid") r else null)
         }
         val timer = post(s.timeoutMs + 100, Runnable {
             if (answered) return@Runnable
