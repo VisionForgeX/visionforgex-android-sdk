@@ -15,9 +15,9 @@ import java.util.Locale
 internal object Ima {
     /** The player name and version Google sees with every request. */
     fun settings(): ImaSdkSettings = ImaSdkFactory.getInstance().createImaSdkSettings().apply {
-        playerType = "visionforgex-tv"
-        playerVersion = VisionForgeX.VERSION
-        language = Locale.getDefault().language
+        setPlayerType("visionforgex-tv")
+        setPlayerVersion(VisionForgeX.VERSION)
+        setLanguage(Locale.getDefault().language)
     }
 
     /** A VMAP we wrote, as an address Media3 gives Google's SDK as the ads response itself (no request for it). */

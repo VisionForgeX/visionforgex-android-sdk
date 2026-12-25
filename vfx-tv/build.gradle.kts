@@ -17,6 +17,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Google's IMA SDK (and Media3's IMA extension) need core library desugaring, in this module's tests and in every app
+        isCoreLibraryDesugaringEnabled = true
     }
     testOptions {
         unitTests {
@@ -42,6 +44,7 @@ dependencies {
     api(libs.media3.exoplayer)
     api(libs.media3.ui)
     api(libs.media3.ima)
+    coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

@@ -67,8 +67,8 @@ internal class VfxBreakActivity : Activity() {
     private var loader: ImaAdsLoader? = null
     private var ended = false
     private val main = Handler(Looper.getMainLooper())
-    private val startTimeout = Runnable { if (!events.started) end("timeout") }
-    private val events = TvAdEvents(placement = { job?.placement ?: "" }, listener = { null }, onStarted = {
+    private val startTimeout: Runnable = Runnable { if (!events.started) end("timeout") }
+    private val events: TvAdEvents = TvAdEvents(placement = { job?.placement ?: "" }, listener = { null }, onStarted = {
         main.removeCallbacks(startTimeout)
         job?.let { TvAccess.host()?.breakShown(it.placement); it.listener?.onShown() }
     })
@@ -76,7 +76,8 @@ internal class VfxBreakActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val j = VfxAdBreak.take(intent.getIntExtra(EXTRA_TOKEN, -1))
-        if (j == null || j.answer.vmap == null) { VfxAdBreak.showing = false; finish(); return }
+        val vmap = j?.answer?.vmap
+        if (j == null || vmap == null) { VfxAdBreak.showing = false; finish(); return }
         job = j
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val view = PlayerView(this).apply { useController = false; setShutterBackgroundColor(Color.BLACK) }
@@ -95,7 +96,7 @@ internal class VfxBreakActivity : Activity() {
         val exo = ExoPlayer.Builder(this).build()
         l.setPlayer(exo)
         view.player = exo
-        val source = AdsMediaSource(SilenceMediaSource(SILENCE_US), DataSpec(Ima.dataUri(j.answer.vmap)), "vfx-break-${j.placement}-${System.nanoTime()}",
+        val source = AdsMediaSource(SilenceMediaSource(SILENCE_US), DataSpec(Ima.dataUri(vmap)), "vfx-break-${j.placement}-${System.nanoTime()}",
             DefaultMediaSourceFactory(this), l, view)
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) end(if (events.started) "" else "no fill") }
