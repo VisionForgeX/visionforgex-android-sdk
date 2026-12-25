@@ -317,7 +317,7 @@ internal object BannerSizes {
 
 /** Ad Manager's custom native ad (the Prebid native format), for the SDK to draw from the winning bid. */
 internal class NgCustomNative(private val ad: CustomNativeAd) : EngineCustomNativeAd {
-    override val formatId: String get() = ad.customFormatId
+    override val formatId: String get() = ad.customFormatId ?: ""
     override fun text(asset: String): String? = ad.getText(asset)
     override fun recordImpression() = ad.recordImpression()
     override fun performClick(asset: String) = ad.performClick(asset)
