@@ -24,7 +24,7 @@ import java.time.Duration
 class PrebidNativeTest {
     private val placements = """{"v":1,"ttl":3600,"app":{"enabled":true},"placements":{
         "nat":{"format":"native","on":true,"unit":"/1/n","template":"medium","prebid":{"imp":"vfx-a1-native"}},
-        "plainNat":{"format":"native","on":true,"unit":"/1/pn"}}"""
+        "plain_nat":{"format":"native","on":true,"unit":"/1/pn"}}"""
     private val block = """"prebid":{"url":"https://pbs.example.com/openrtb2/auction","request":"vfx-a1","nativeFormat":"12583815"}"""
     private fun cfg(prebid: String? = block) = ConfigParser.parse(placements + (if (prebid != null) ",$prebid}" else "}"))!!
 
@@ -120,7 +120,7 @@ class PrebidNativeTest {
 
     @Test fun aPlacementWithoutAnImpIsNotBidFor() {
         val (env, cache) = rig()
-        cache.load(env.cfg!!.placements["plainNat"]!!) {}
+        cache.load(env.cfg!!.placements["plain_nat"]!!) {}
         assertTrue(env.prebidFullAsked.isEmpty())
         assertEquals("", env.engine.nativeRequests.single().request.customFormatId)
     }
