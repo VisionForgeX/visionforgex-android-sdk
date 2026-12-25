@@ -106,6 +106,7 @@ class MainActivity : Activity() {
 
     private fun record(s: String) {
         events.add(s)
+        android.util.Log.i("VfxTvDemo", s)   // the emulator test's proof in CI's log
         runOnUiThread { log.text = time.format(Date()) + "  " + s + "\n" + log.text }
     }
 
