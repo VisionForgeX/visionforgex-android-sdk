@@ -1,0 +1,24 @@
+--------- beginning of system
+--------- beginning of main
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 3433	play tv_movie
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 4709	break started: pre @0ms
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 6497	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 14635	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 15100	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 24430	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 24613	break ended: 2 ads
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 54560	break started: mid @30000ms
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 55029	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 64946	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 65377	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 74496	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 74563	break ended: 2 ads
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 89130	break started: post @64000ms
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 89745	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 99028	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 101327	ad started
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 108972	ad completed
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 109180	break ended: 2 ads
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 111795	break tv_break
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 116237	break shown
+12-25 12:16:58.714  3332  3352 I VfxTvShowcase: 125973	break closed
