@@ -66,7 +66,7 @@ Headers: `If-None-Match` with the last `ETag`. Answer `304` when nothing changed
   by, 6 call to action; a bid without a title and an https main image is not drawn and counts as `nofill` with `err`
   `prebid-native`), in the placement's `template`. Its impression is counted once half the ad has been on screen for one
   second: the bid's impression trackers (and image event trackers) are called and Ad Manager is told (`recordImpression`).
-  A tap opens the bid's link (http, https or market: only), calls its click trackers and tells Ad Manager
+  A tap opens the bid's link (http or https, or a store link: market: on Android, itms-apps: on iOS), calls its click trackers and tells Ad Manager
   (`performClick("isPrebid")`). A waiting native ad from a bid is kept no longer than the bid's `exp` (30 minutes when the
   bid gives none, never past an hour). Events: `fill` with `src` `Prebid (<bidder>)`, and `paid` with the bid's price per
   impression (`prec` `ESTIMATED`). Where both are present the
@@ -155,7 +155,7 @@ Headers: `If-None-Match` with the last `ETag`. Answer `304` when nothing changed
     `key=tier`; the first to fill wins; a tier that has not answered within `timeoutMs` counts as
     no fill. After the last tier, one request without the key. Empty `tiers`: one request.
   - `collapsible`: banners only, `top`, `bottom` or empty.
-  - `template`: native only, `small` or `medium`.
+  - `template`: native only, `small` or `medium` (native views: Android since 1.0, iOS since 1.8.0).
   - `autoShow`: app open only; show it when the app comes back to the front (and at a cold start
     when an ad is ready).
 
