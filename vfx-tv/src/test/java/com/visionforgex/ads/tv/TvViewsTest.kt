@@ -63,6 +63,9 @@ class TvViewsTest {
             override fun onAdError(code: Int, message: String) { heard.add("error $code") }
         }
         val e = TvAdEvents(placement = { "movies" }, listener = { l }, onStarted = { startedOnce++ }, host = { host })
+        // a video with no pre-roll: IMA says "resume" at its start, which ends no break
+        e.onAdEvent(event(AdEvent.AdEventType.CONTENT_RESUME_REQUESTED))
+        assertEquals(emptyList<String>(), heard); assertEquals(emptyList<String>(), host.sent)
         e.onAdEvent(event(AdEvent.AdEventType.CONTENT_PAUSE_REQUESTED, ad(0.0, 1)))
         e.onAdEvent(event(AdEvent.AdEventType.LOADED, ad(0.0, 1)))
         e.onAdEvent(event(AdEvent.AdEventType.STARTED, ad(0.0, 1)))

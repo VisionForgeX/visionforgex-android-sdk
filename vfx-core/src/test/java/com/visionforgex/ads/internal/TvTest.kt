@@ -66,7 +66,8 @@ class TvTest {
         val tv = ConfigParser.parse(VfxOptions.GOOGLE_DEMO_SETTINGS)!!.tv!!
         assertEquals(setOf("tv_movie", "tv_rules", "tv_break"), tv.placements.keys)
         assertEquals(2, tv.placements["tv_movie"]!!.ads)
-        assertEquals("/21775744923/external/single_ad_samples", tv.placements["tv_movie"]!!.unit)
+        assertEquals("/21775744923/external/vmap_ad_samples", tv.placements["tv_movie"]!!.unit)
+        assertEquals(mapOf("sample_ar" to "premidpost"), tv.placements["tv_movie"]!!.kv)
         assertTrue(tv.placements["tv_rules"]!!.rules)
         assertEquals("496", tv.placements["tv_rules"]!!.cmsid)
         assertTrue(tv.placements["tv_break"]!!.isBreak)
@@ -129,6 +130,25 @@ class TvTest {
         assertEquals("1", q["ad_rule"]); assertEquals("xml_vmap1", q["output"])
         assertNull("the ad server adds the position", q["vpos"]); assertNull(q["pod"]); assertNull(q["max_ad_duration"])
         assertEquals("496", q["cmsid"]); assertEquals("the app's video ID wins over the placement's", "ep-104", q["vid"])
+    }
+
+    @Test fun theVideosLengthAndTheAppsCuePointsGoToAdManager() {
+        val tv = settings().tv!!
+        val p = tv.placements["movies"]!!
+        // the length, in whole seconds, on every request of the video; none when it is unknown
+        assertEquals("2640", query(TvVast.ad(tv, p, req().copy(contentMs = 2_640_400), TvSlot("preroll", 1, 1, false, 0)))["vid_d"])
+        assertNull(query(TvVast.ad(tv, p, req(), null))["vid_d"])
+        // Ad Manager's ad rules: the length (its mid-rolls need it) and the app's cue points, inside the video, in order, once
+        val env = FakeTvEnv(settings())
+        val sdk = SdkTv(env)
+        val r = query(sdk.instream("ruled", 1_800_000L, longArrayOf(900_000, 300_000, 300_000, 2_000_000, -5), "", false).url!!)
+        assertEquals("1800", r["vid_d"]); assertEquals("300000,900000", r["allcues"])
+        // a live stream has neither; the breaks we plan carry the length, never the cue points (we place those ourselves)
+        val live = query(sdk.instream("ruled", 1_800_000L, longArrayOf(900_000), "", true).url!!)
+        assertNull(live["vid_d"]); assertNull(live["allcues"])
+        val ours = sdk.instream("movies", 1_300_000L, longArrayOf(610_000), "", false).vmap!!
+        assertTrue(ours.contains("vid_d=1300")); assertFalse(ours.contains("allcues"))
+        assertFalse("unknown length", sdk.instream("movies", 0L, LongArray(0), "", false).vmap!!.contains("vid_d"))
     }
 
     // ------------------------------------------------------------------ the breaks

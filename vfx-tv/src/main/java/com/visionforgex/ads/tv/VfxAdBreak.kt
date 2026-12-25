@@ -71,7 +71,7 @@ internal class VfxBreakActivity : Activity() {
     private val events: TvAdEvents = TvAdEvents(placement = { job?.placement ?: "" }, listener = { null }, onStarted = {
         main.removeCallbacks(startTimeout)
         job?.let { TvAccess.host()?.breakShown(it.placement); it.listener?.onShown() }
-    })
+    }, onSkippable = { loader?.focusSkipButton() })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

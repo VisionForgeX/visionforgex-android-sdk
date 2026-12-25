@@ -77,6 +77,10 @@ internal data class TvRequest(
     val videoId: String = "",
     /** The app's package, for Google's app URL. */
     val pkg: String = "",
+    /** The video's length (Ad Manager's `vid_d`, in seconds), 0 when unknown or live. */
+    val contentMs: Long = 0,
+    /** The app's cue points for Ad Manager's ad rules (`allcues`, in milliseconds), empty when none. */
+    val cuesMs: List<Long> = emptyList(),
 )
 
 internal object TvParser {
@@ -176,6 +180,8 @@ internal object TvVast {
         }
         val vid = r.videoId.ifEmpty { p.vid }
         if (p.cmsid.isNotEmpty() && vid.isNotEmpty()) { q["cmsid"] = p.cmsid; q["vid"] = vid }
+        // the video's length: Ad Manager's ad rules need it for mid-rolls (content not ingested), programmatic buyers use it
+        if (r.contentMs >= 1000) q["vid_d"] = ((r.contentMs + 500) / 1000).toString()
         val kv = LinkedHashMap(r.kv).apply { putAll(p.kv) }
         if (kv.isNotEmpty()) q["cust_params"] = custParams(kv)
         return q
@@ -203,6 +209,8 @@ internal object TvVast {
         q.remove("max_ad_duration")   // the rules say how long
         q["ad_rule"] = "1"
         q["output"] = "xml_vmap1"
+        // the app's cue points, for rules that place mid-rolls at cue points (time-based rules ignore them)
+        if (r.cuesMs.isNotEmpty()) q["allcues"] = r.cuesMs.joinToString(",")
         return url(s, q)
     }
 }

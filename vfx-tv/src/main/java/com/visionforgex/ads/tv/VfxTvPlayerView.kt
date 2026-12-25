@@ -10,6 +10,8 @@ import android.util.AttributeSet
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ima.ImaAdsLoader
@@ -51,7 +53,7 @@ public class VfxTvPlayerView @JvmOverloads constructor(context: Context, attrs: 
     private var playId = 0
     private var wasPlaying = false
     private var lifecycle: Application.ActivityLifecycleCallbacks? = null
-    private val events = TvAdEvents(placement = { placement }, listener = { listener })
+    private val events = TvAdEvents(placement = { placement }, listener = { listener }, onSkippable = { adsLoader?.focusSkipButton() })
 
     /** Plays [content] in [placement], with its breaks. Call on the main thread; calling again plays the new video. */
     public fun play(placement: String, content: VfxTvContent) {
@@ -84,7 +86,20 @@ public class VfxTvPlayerView @JvmOverloads constructor(context: Context, attrs: 
 
     private fun start(id: Int, content: VfxTvContent) {
         if (id != playId) return   // a newer play() or release() came first
-        val answer = TvAccess.host()?.instream(placement, content.durationMs, content.cuePointsMs, content.videoId, content.live)
+        // The breaks are planned with the video's length (no mid-roll after its end or in its last 30 seconds, Ad Manager's
+        // vid_d): when the app did not give it and there are ads to plan, it is read from the video first.
+        if (content.durationMs <= 0 && !content.live &&
+            TvAccess.host()?.instream(placement, 0, content.cuePointsMs, content.videoId, false)?.hasAds == true) {
+            player?.stop()   // the video playing until now stops at once
+            VideoLength.read(context, content.mediaItem, LENGTH_TIMEOUT_MS) { ms -> if (id == playId) begin(content, ms) }
+            return
+        }
+        begin(content, content.durationMs)
+    }
+
+    private fun begin(content: VfxTvContent, lengthMs: Long) {
+        val id = playId
+        val answer = TvAccess.host()?.instream(placement, lengthMs, content.cuePointsMs, content.videoId, content.live)
         val p = ensurePlayer()
         var item = content.mediaItem
         if (answer != null && answer.hasAds) {
@@ -112,6 +127,11 @@ public class VfxTvPlayerView @JvmOverloads constructor(context: Context, attrs: 
             .build()
         val sources = DefaultMediaSourceFactory(context).setLocalAdInsertionComponents(AdsLoader.Provider { loader }, playerView)
         val exo = ExoPlayer.Builder(context).setMediaSourceFactory(sources).build()
+        exo.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                listener?.onVideoError(error.errorCode, error.errorCodeName + (error.message?.let { ": $it" } ?: ""))
+            }
+        })
         loader.setPlayer(exo)
         playerView.player = exo
         adsLoader = loader
@@ -147,6 +167,8 @@ public class VfxTvPlayerView @JvmOverloads constructor(context: Context, attrs: 
     private companion object {
         /** At the first launch the settings may still be on their way: the video waits this long for them, then plays. */
         const val WAIT_FOR_SETTINGS_MS = 1500L
+        /** Reading the video's length waits at most this long; then the breaks are planned without it. */
+        const val LENGTH_TIMEOUT_MS = 2500L
         /** An ad that has not started within this long is skipped and the video plays on (the websites platform's rule). */
         const val AD_START_TIMEOUT_MS = 9000
     }

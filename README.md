@@ -248,8 +248,9 @@ VfxAdBreak.show(this, "between_shows", object : VfxShowListener {
 })
 ```
 
-The player pauses when its screen stops and frees itself when it is destroyed. `cuePointsMs` (where mid-rolls may go) and
-`player.listener` (`VfxTvListener`: breaks and ads as they happen) are optional. With `googleDemoAds()` the placements
+The player pauses when its screen stops and frees itself when it is destroyed. `cuePointsMs` (where mid-rolls may go),
+`durationMs` (the SDK reads the length itself when it is not given, a moment before the pre-roll) and `player.listener`
+(`VfxTvListener`: breaks and ads as they happen, a skip, and `onVideoError` when the video itself cannot play) are optional. With `googleDemoAds()` the placements
 `tv_movie`, `tv_rules` and `tv_break` play Google's public sample ads; `sample-tv` is a TV app that runs them.
 
 ## Checking it

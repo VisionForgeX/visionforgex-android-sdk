@@ -1,6 +1,7 @@
 name: Build and test
 on:
   push:
+    branches-ignore: ['media/**']
   pull_request:
 jobs:
   build:
@@ -19,10 +20,11 @@ jobs:
       - name: The sample apps
         run: ./gradlew :sample:assembleGmaDebug :sample:assembleGmaRelease :sample:assembleNextgenDebug :sample:assembleNextgenRelease :sample:testGmaDebugUnitTest :sample:testNextgenDebugUnitTest :sample-tv:assembleDebug :sample-tv:assembleRelease
 
-  # The TV SDK on an Android TV emulator, playing Google's real sample ads through Google's IMA SDK (sample-tv's test).
+  # The TV SDK on an Android TV emulator: every sample ad tag Google publishes, through Google's IMA SDK, and the breaks the
+  # SDK plans itself (sample-tv's TvGoogleSamplesTest). What each case heard is printed at the end.
   tv-emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,7 +37,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Build the TV demo and its test first
+      - name: Build the TV demo and its tests first
         run: ./gradlew :sample-tv:assembleDebug :sample-tv:assembleDebugAndroidTest
       - name: Android TV 11 (API 30), Google's sample ads
         uses: reactivecircus/android-emulator-runner@v2
@@ -43,13 +45,98 @@ jobs:
           api-level: 30
           target: android-tv
           arch: x86
+          profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew :sample-tv:connectedDebugAndroidTest && adb logcat -d -s VfxTvDemo:I | tail -120
-      - name: The emulator's report
-        if: always()
-        uses: actions/upload-artifact@v4
+          script: ./gradlew :sample-tv:connectedDebugAndroidTest; status=$?; adb logcat -d -s VfxTvDemo:I TestRunner:I | grep -E "VfxTvDemo|TestRunner.*(started|finished|failed)" | tail -400; exit $status
+
+  # The preview video: the demo full screen, recorded on the emulator (screenrecord), published to the branch
+  # media/tv-showcase with its timeline (Actions' artifacts cannot be fetched from where the video is edited).
+  tv-showcase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          name: tv-emulator-report
-          path: sample-tv/build/reports/androidTests/
-          if-no-files-found: ignore
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the TV demo and its tests first
+        run: ./gradlew :sample-tv:assembleDebug :sample-tv:assembleDebugAndroidTest
+      # The movie: 64 s of Big Buck Bunny (c) Blender Foundation, CC BY 3.0, cut at 720p from Mux's public test stream and
+      # served to the emulator by this machine (10.0.2.2:8080; debug builds of the demo allow that one plain-HTTP host).
+      - name: The movie for the preview
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p movie
+          ffmpeg -nostdin -loglevel error -ss 58 -i "https://test-streams.mux.dev/x36xhzz/url_8/193039199_mp4_h264_aac_fhd_7.m3u8" -t 64 \
+            -vf "scale=1280:720:flags=lanczos,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -g 60 -an -movflags +faststart movie/bbb.mp4
+          ls -la movie
+          nohup python3 -m http.server 8080 --directory movie > /tmp/http.log 2>&1 &
+          sleep 2 && curl -sI http://127.0.0.1:8080/bbb.mp4 | head -2
+      - name: Record the preview
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: mkdir -p showcase; ./gradlew :sample-tv:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.visionforgex.sampletv.TvShowcaseVideo -Pandroid.testInstrumentationRunnerArguments.vfxShowcase=1 -Pandroid.testInstrumentationRunnerArguments.vfxContent=http://10.0.2.2:8080/bbb.mp4; status=$?; adb logcat -d -s VfxTvDemo:I | tail -80; if [ $status -eq 0 ]; then adb pull /sdcard/vfx-tv-showcase.mp4 showcase/vfx-tv-showcase.mp4 && adb logcat -d -s VfxTvShowcase:I > showcase/timeline.txt && ls -la showcase; status=$?; fi; exit $status
+      - name: Publish the recording to media/tv-showcase
+        if: github.event_name == 'push'
+        run: |
+          cd showcase
+          git init -q
+          git checkout -q -b media/tv-showcase
+          echo "TV preview recorded by CI from ${GITHUB_SHA} on $(date -u +%Y-%m-%dT%H:%MZ). Movie: Big Buck Bunny (c) Blender Foundation, CC BY 3.0 (from Mux's public test stream). Ads: Google's IMA sample ad tags." > README.txt
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "TV preview recording (${GITHUB_SHA})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" media/tv-showcase
+
+  # The whole chain through the live platform: a TV test app's key (repository secret VFX_TV_DEMO_KEY, never in the code);
+  # the demo fetches its settings from apps.visionforgex.com, plays the TV block's breaks and sends its events back.
+  tv-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VFX_TV_DEMO_KEY: ${{ secrets.VFX_TV_DEMO_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.VFX_TV_DEMO_KEY != ''
+      - uses: actions/setup-java@v4
+        if: env.VFX_TV_DEMO_KEY != ''
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.VFX_TV_DEMO_KEY != ''
+      - name: Hardware acceleration for the emulator
+        if: env.VFX_TV_DEMO_KEY != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the TV demo with the test app's key
+        if: env.VFX_TV_DEMO_KEY != ''
+        run: ./gradlew :sample-tv:assembleDebug :sample-tv:assembleDebugAndroidTest -PvfxAppKey="$VFX_TV_DEMO_KEY"
+      - name: Through apps.visionforgex.com
+        if: env.VFX_TV_DEMO_KEY != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew :sample-tv:connectedDebugAndroidTest -PvfxAppKey="$VFX_TV_DEMO_KEY" -Pandroid.testInstrumentationRunnerArguments.class=com.visionforgex.sampletv.LivePlatformTest -Pandroid.testInstrumentationRunnerArguments.vfxLive=1; status=$?; adb logcat -d -s VfxTvDemo:I | tail -60; exit $status
