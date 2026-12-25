@@ -39,6 +39,7 @@ class MainActivity : Activity() {
         private set
     private lateinit var log: TextView
     private lateinit var badge: TextView
+    private var showcase = false
     private val time = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -49,7 +50,7 @@ class MainActivity : Activity() {
         val key = BuildConfig.VFX_APP_KEY
         val demo = key.removePrefix("vfx_").all { it == '0' }
         val given = if (BuildConfig.DEBUG) intent.getStringExtra("vfx_settings") else null
-        val showcase = BuildConfig.DEBUG && intent.getBooleanExtra("showcase", false)
+        showcase = BuildConfig.DEBUG && intent.getBooleanExtra("showcase", false)
         VisionForgeX.initialize(this, key, VfxOptions.Builder().baseUrl(BuildConfig.VFX_BASE_URL).apply {
             when { given != null -> settingsForTesting(given); demo -> googleDemoAds() }
         }.build())
@@ -94,8 +95,9 @@ class MainActivity : Activity() {
         side.getChildAt(2).requestFocus()
     }
 
-    /** The label over the player while a break plays (the preview shows which break it is). */
+    /** The label over the player while a break plays (not in the preview recording: its captions say it). */
     private fun showBadge(position: String) {
+        if (showcase) return
         badge.text = when (position) { "pre" -> "Pre-roll"; "mid" -> "Mid-roll"; "post" -> "Post-roll"; else -> "Ad break" }
         badge.visibility = View.VISIBLE
     }
