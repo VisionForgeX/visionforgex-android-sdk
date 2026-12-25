@@ -75,7 +75,7 @@ class MainActivity : Activity() {
             addView(badge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(24), dp(20), 0, 0) })
         }
         log = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#D4D4D8")); typeface = Typeface.MONOSPACE }
-        if (showcase) { setContentView(stage); return }
+        if (showcase) { player.playerView.useController = false; setContentView(stage); return }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.parseColor("#0B0B12")); setPadding(dp(32), dp(24), dp(32), dp(24)) }
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

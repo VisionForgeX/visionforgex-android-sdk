@@ -66,7 +66,8 @@ class TvTest {
         val tv = ConfigParser.parse(VfxOptions.GOOGLE_DEMO_SETTINGS)!!.tv!!
         assertEquals(setOf("tv_movie", "tv_rules", "tv_break"), tv.placements.keys)
         assertEquals(2, tv.placements["tv_movie"]!!.ads)
-        assertEquals("/21775744923/external/single_ad_samples", tv.placements["tv_movie"]!!.unit)
+        assertEquals("/21775744923/external/vmap_ad_samples", tv.placements["tv_movie"]!!.unit)
+        assertEquals(mapOf("sample_ar" to "premidpost"), tv.placements["tv_movie"]!!.kv)
         assertTrue(tv.placements["tv_rules"]!!.rules)
         assertEquals("496", tv.placements["tv_rules"]!!.cmsid)
         assertTrue(tv.placements["tv_break"]!!.isBreak)

@@ -19,7 +19,8 @@
     for mid-rolls of content it has not ingested); under Ad Manager's ad rules the app's cue points go as `allcues`.
   - `VfxTvListener.onAdSkipped()` (the viewer skipped with the remote: IMA's skip button gets the remote's focus once
     the ad can be skipped) and `onVideoError(code, message)` (the video itself cannot play: Media3's error code and name).
-  - Google's demo settings (`googleDemoAds()`) gain TV placements on Google's public sample ad tags: `tv_movie`,
+  - Google's demo settings (`googleDemoAds()`) gain TV placements on Google's public sample ad tags: `tv_movie` (Google's
+    sample network answers each position with its own sample ad, chosen by the `vpos` and `ppos` the SDK sends),
     `tv_rules`, `tv_break`. A TV demo app (`sample-tv`), played on an Android TV emulator in CI against every sample ad
     tag Google publishes for its IMA SDK (single ads, redirects, errors, VPAID and non-linear refused as TVs refuse them,
     vertical, OM SDK, skippable skipped with the remote, and the VMAP ad rules with pods and bumpers).

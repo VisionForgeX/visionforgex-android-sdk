@@ -25,7 +25,7 @@ object Samples {
  "consent":{"ump":false,"child":false,"underAge":false,"rating":""},
  "events":{"on":false,"url":"","sample":1.0,"batch":20,"flushSec":30},"kv":{},"ab":"","placements":{},
  "tv":{"vast":"https://pubads.g.doubleclick.net/gampad/ads","msid":"com.visionforgex.sampletv","an":"VisionForgeX TV demo","url":"","placements":{
-  "tv_movie":${ours("single_ad_samples", "\"sample_ct\":\"linear\"", pre = true, mid = 30, post = true, ads = 2)},
+  "tv_movie":${ours("vmap_ad_samples", "\"sample_ar\":\"premidpost\"", pre = true, mid = 30, post = true, ads = 2)},
   "tv_rules":${rules("vmap_ad_samples", "\"sample_ar\":\"premidpostpod\"", cms = true)},
   "tv_break":{"type":"break","on":true,"unit":"${S}single_ad_samples","size":"640x480","ads":1,"adMaxSec":30,"kv":{"sample_ct":"linear"},"cap":{"minIntervalSec":0}},
   "g_linear":${ours("single_ad_samples", "\"sample_ct\":\"linear\"")},
