@@ -35,14 +35,25 @@ class TvGoogleSamplesTest {
 
     private fun endOfVideo(sc: androidx.test.core.app.ActivityScenario<MainActivity>) {
         waitFor("the video's length", 30) { var d = 0L; sc.onActivity { d = it.contentDuration() }; d > 60_000 }
-        sc.onActivity { it.seekContent(it.contentDuration() - 4000) }
+        var d = 0L
+        sc.onActivity { d = it.contentDuration() }
+        seekInVideo(sc, d - 4000)
     }
 
     /** Presses the remote's centre once the ad is skippable (Google's sample can be skipped after 5 s of the ad itself). */
     private fun skipWithRemote(sc: androidx.test.core.app.ActivityScenario<MainActivity>) {
         waitFor("5 s into the skippable ad", 40) { var p = -1L; sc.onActivity { p = it.adPosition() }; p >= 5600 }
         Thread.sleep(500)
+        sc.onActivity { android.util.Log.i("VfxTvDemo", "the remote's focus before the press: " + it.currentFocus?.javaClass?.name) }
         instr.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+    }
+
+    /** Seeks the video once it plays again after a break (the player ignores a seek while an ad plays). */
+    private fun seekInVideo(sc: androidx.test.core.app.ActivityScenario<MainActivity>, ms: Long) {
+        waitFor("the video playing again", 30) { var a = 0L; sc.onActivity { a = it.adPosition() }; a == -1L }
+        Thread.sleep(1000)
+        sc.onActivity { it.seekContent(ms) }
+        waitFor("the seek to $ms ms", 10) { var p = 0L; var a = 0L; sc.onActivity { p = it.contentPosition(); a = it.adPosition() }; a != -1L || p >= ms - 500 }
     }
 
     // ------------------------------------------------------------------ single VAST ads, in breaks the SDK plans
@@ -170,10 +181,10 @@ class TvGoogleSamplesTest {
         sc.onActivity { it.playMovie("g_midpost") }
         waitFor("the first mid-roll", 90) { count("break started: mid") == 1 }
         waitFor("its end", 60) { count("break ended") == 1 }
-        sc.onActivity { it.seekContent(66_000) }    // past the 60 s break: the player plays it first
+        seekInVideo(sc, 66_000)    // past the 60 s break: the player plays it first
         waitFor("the 60 s mid-roll", 60) { count("break started: mid") == 2 }
         waitFor("its end", 60) { count("break ended") == 2 }
-        sc.onActivity { it.seekContent(100_000) }   // past 90 s: no break there, it is in the last 30 s
+        seekInVideo(sc, 100_000)   // past 90 s: no break there, it is in the last 30 s
         waitFor("the post-roll after the video", 60) { count("break started: post") == 1 }
         assertEquals("two mid-rolls: ${heard()}", 2, count("break started: mid"))
         waitFor("its ad", 30) { count("ad started") == 3 }

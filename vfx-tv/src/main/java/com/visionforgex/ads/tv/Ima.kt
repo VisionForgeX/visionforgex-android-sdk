@@ -46,17 +46,26 @@ internal class TvAdEvents(
 ) {
     var played: Int = 0; private set
     var started: Boolean = false; private set
+    /** A break is on: IMA also says "resume" at the start of a video with no pre-roll, which is no break's end. */
+    private var inBreak = false
 
     private fun send(type: String, fields: Map<String, Any?> = emptyMap()) { host()?.event(placement(), type, fields) }
 
-    fun reset() { played = 0; started = false }
+    fun reset() { played = 0; started = false; inBreak = false }
 
     fun onAdEvent(e: AdEvent) {
         val ad = e.ad
         val pos = Ima.position(ad?.adPodInfo?.timeOffset)
         when (e.type) {
-            AdEvent.AdEventType.CONTENT_PAUSE_REQUESTED -> { played = 0; send("brk", mapOf("r" to "start", "pos" to pos)); listener()?.onBreakStarted(pos) }
-            AdEvent.AdEventType.CONTENT_RESUME_REQUESTED -> { send("brk", mapOf("r" to "end", "n" to played)); listener()?.onBreakEnded(played) }
+            AdEvent.AdEventType.CONTENT_PAUSE_REQUESTED -> {
+                played = 0; inBreak = true
+                send("brk", mapOf("r" to "start", "pos" to pos)); listener()?.onBreakStarted(pos)
+            }
+            AdEvent.AdEventType.CONTENT_RESUME_REQUESTED -> {
+                if (!inBreak) return
+                inBreak = false
+                send("brk", mapOf("r" to "end", "n" to played)); listener()?.onBreakEnded(played)
+            }
             AdEvent.AdEventType.LOADED -> { send("req"); send("fill", mapOf("src" to (ad?.adSystem ?: "").take(60), "dur" to ((ad?.duration ?: 0.0) * 1000).toLong())) }
             AdEvent.AdEventType.STARTED -> {
                 played++

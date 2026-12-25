@@ -3,6 +3,7 @@ package com.visionforgex.sampletv
 import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 
 /**
@@ -57,8 +58,12 @@ object Samples {
   "r_midskip":${rules("vmap_skip_ad_samples", "\"sample_ar\":\"midskiponly\"", cms = true)}
  }}}"""
 
-    fun launch(showcase: Boolean = false): ActivityScenario<MainActivity> = ActivityScenario.launch(
-        Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java).putExtra("vfx_settings", SETTINGS).putExtra("showcase", showcase))
+    /** The demo with the test settings, used as a TV is: with the remote, never in touch mode. */
+    fun launch(showcase: Boolean = false): ActivityScenario<MainActivity> {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        return ActivityScenario.launch(
+            Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java).putExtra("vfx_settings", SETTINGS).putExtra("showcase", showcase))
+    }
 
     fun count(prefix: String) = MainActivity.events.count { it.startsWith(prefix) }
     fun heard(): String = MainActivity.events.joinToString(" | ")
