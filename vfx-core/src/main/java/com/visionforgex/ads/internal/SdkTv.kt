@@ -41,14 +41,19 @@ internal class SdkTv(private val env: TvEnv) : TvHost {
         return p to ""
     }
 
-    private fun request(c: Config, p: TvPlacement, videoId: String): TvRequest {
+    private fun request(c: Config, p: TvPlacement, videoId: String, contentMs: Long = 0, cuesMs: List<Long> = emptyList()): TvRequest {
         val d = env.deviceId()
         val kv = LinkedHashMap(env.baseKeyValues())
         kv["vfx_pl"] = p.name
         return TvRequest(kv = kv, correlator = (env.random() and 0x7fffffffffffL).coerceAtLeast(1L),
             ifa = d?.id ?: "", ifaType = d?.type ?: "", lat = d?.limited ?: false,
-            child = c.child, underAge = c.underAge, muted = env.muted(), videoId = TvParser.cleanVideoId(videoId), pkg = env.packageName())
+            child = c.child, underAge = c.underAge, muted = env.muted(), videoId = TvParser.cleanVideoId(videoId), pkg = env.packageName(),
+            contentMs = contentMs, cuesMs = cuesMs)
     }
+
+    /** The app's cue points as Ad Manager takes them: inside the video, in order, once each, at most 50. */
+    private fun cues(cuePointsMs: LongArray, contentMs: Long): List<Long> =
+        cuePointsMs.filter { it > 0 && (contentMs <= 0 || it < contentMs) }.sorted().distinct().take(50)
 
     override fun instream(placement: String, contentMs: Long, cuePointsMs: LongArray, videoId: String, live: Boolean): TvAnswer {
         val (p, why) = find(placement, TvPlacement.TYPE_INSTREAM)
@@ -56,7 +61,8 @@ internal class SdkTv(private val env: TvEnv) : TvHost {
         if (!env.inForeground()) return refuse("background", p.wire)
         val c = env.config()!!
         val s = c.tv!!
-        val r = request(c, p, videoId)
+        val length = if (live) 0L else contentMs.coerceAtLeast(0)
+        val r = request(c, p, videoId, length, if (live || !p.rules) emptyList() else cues(cuePointsMs, length))
         if (p.rules) return TvAnswer(null, TvVast.rules(s, p, r), "", p.wire, 0)
         val vmap = TvVmap.forVideo(s, p, r, contentMs.coerceAtLeast(0), cuePointsMs, live) ?: return refuse("no breaks", p.wire)
         return TvAnswer(vmap, null, "", p.wire, p.ads)

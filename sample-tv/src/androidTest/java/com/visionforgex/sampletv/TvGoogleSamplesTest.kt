@@ -38,9 +38,10 @@ class TvGoogleSamplesTest {
         sc.onActivity { it.seekContent(it.contentDuration() - 4000) }
     }
 
-    /** Presses the remote's centre once the ad is skippable (Google's sample skips after 5 s). */
-    private fun skipWithRemote() {
-        Thread.sleep(6500)
+    /** Presses the remote's centre once the ad is skippable (Google's sample can be skipped after 5 s of the ad itself). */
+    private fun skipWithRemote(sc: androidx.test.core.app.ActivityScenario<MainActivity>) {
+        waitFor("5 s into the skippable ad", 40) { var p = -1L; sc.onActivity { p = it.adPosition() }; p >= 5600 }
+        Thread.sleep(500)
         instr.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
     }
 
@@ -77,7 +78,7 @@ class TvGoogleSamplesTest {
     @Test fun a05_skippableSkippedWithTheRemote() = scene { sc ->
         sc.onActivity { it.playMovie("g_skippable") }
         waitFor("the skippable ad", 45) { count("ad started") == 1 }
-        skipWithRemote()
+        skipWithRemote(sc)
         waitFor("skipped with the remote's centre button", 20) { count("ad skipped") == 1 }
         videoPlaysOn(sc)
     }
@@ -161,6 +162,21 @@ class TvGoogleSamplesTest {
         waitFor("unknown", 10) { count("no ads: unknown placement") == 1 }
         sc.onActivity { it.playMovie("tv_break") }
         waitFor("a break placement is not for videos", 10) { count("no ads: a break placement") == 1 }
+    }
+
+    @Test fun a16_theVideosLengthIsReadForTheBreaks() = scene { sc ->
+        // the app gives no length: the SDK reads it (1:55) before planning, so mid-rolls at 30 s and 60 s only (none in
+        // the video's last 30 s, none after its end) and the post-roll after it
+        sc.onActivity { it.playMovie("g_midpost") }
+        waitFor("the first mid-roll", 90) { count("break started: mid") == 1 }
+        waitFor("its end", 60) { count("break ended") == 1 }
+        sc.onActivity { it.seekContent(66_000) }    // past the 60 s break: the player plays it first
+        waitFor("the 60 s mid-roll", 60) { count("break started: mid") == 2 }
+        waitFor("its end", 60) { count("break ended") == 2 }
+        sc.onActivity { it.seekContent(100_000) }   // past 90 s: no break there, it is in the last 30 s
+        waitFor("the post-roll after the video", 60) { count("break started: post") == 1 }
+        assertEquals("two mid-rolls: ${heard()}", 2, count("break started: mid"))
+        waitFor("its ad", 30) { count("ad started") == 3 }
     }
 
     // ------------------------------------------------------------------ Ad Manager's ad rules: Google's VMAP samples
@@ -248,7 +264,7 @@ class TvGoogleSamplesTest {
         sc.onActivity { it.playMovie("r_midskip") }
         waitFor("the mid-roll pod of skippable ads", 120) { count("break started: mid") == 1 }
         waitFor("its first ad", 30) { count("ad started") == 1 }
-        skipWithRemote()
+        skipWithRemote(sc)
         waitFor("skipped with the remote", 20) { count("ad skipped") == 1 }
     }
 }

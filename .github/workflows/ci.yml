@@ -70,6 +70,17 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Build the TV demo and its tests first
         run: ./gradlew :sample-tv:assembleDebug :sample-tv:assembleDebugAndroidTest
+      # The movie: 64 s of Big Buck Bunny (c) Blender Foundation, CC BY 3.0, cut at 720p from Mux's public test stream and
+      # served to the emulator by this machine (10.0.2.2:8080; debug builds of the demo allow that one plain-HTTP host).
+      - name: The movie for the preview
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p movie
+          ffmpeg -nostdin -loglevel error -ss 58 -i "https://test-streams.mux.dev/x36xhzz/url_8/193039199_mp4_h264_aac_fhd_7.m3u8" -t 64 \
+            -vf "scale=1280:720:flags=lanczos,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -g 60 -an -movflags +faststart movie/bbb.mp4
+          ls -la movie
+          nohup python3 -m http.server 8080 --directory movie > /tmp/http.log 2>&1 &
+          sleep 2 && curl -sI http://127.0.0.1:8080/bbb.mp4 | head -2
       - name: Record the preview
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -78,14 +89,14 @@ jobs:
           arch: x86
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: mkdir -p showcase && ./gradlew :sample-tv:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.visionforgex.sampletv.TvShowcaseVideo -Pandroid.testInstrumentationRunnerArguments.vfxShowcase=1 && adb pull /sdcard/vfx-tv-showcase.mp4 showcase/vfx-tv-showcase.mp4 && adb logcat -d -s VfxTvShowcase:I > showcase/timeline.txt && ls -la showcase && cat showcase/timeline.txt | tail -60
+          script: mkdir -p showcase; ./gradlew :sample-tv:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.visionforgex.sampletv.TvShowcaseVideo -Pandroid.testInstrumentationRunnerArguments.vfxShowcase=1 -Pandroid.testInstrumentationRunnerArguments.vfxContent=http://10.0.2.2:8080/bbb.mp4; status=$?; adb logcat -d -s VfxTvDemo:I | tail -80; if [ $status -eq 0 ]; then adb pull /sdcard/vfx-tv-showcase.mp4 showcase/vfx-tv-showcase.mp4 && adb logcat -d -s VfxTvShowcase:I > showcase/timeline.txt && ls -la showcase; status=$?; fi; exit $status
       - name: Publish the recording to media/tv-showcase
         if: github.event_name == 'push'
         run: |
           cd showcase
           git init -q
           git checkout -q -b media/tv-showcase
-          echo "TV preview recorded by CI from ${GITHUB_SHA} on $(date -u +%Y-%m-%dT%H:%MZ). Content: Big Buck Bunny (c) Blender Foundation, CC BY 3.0. Ads: Google's IMA sample ad tags." > README.txt
+          echo "TV preview recorded by CI from ${GITHUB_SHA} on $(date -u +%Y-%m-%dT%H:%MZ). Movie: Big Buck Bunny (c) Blender Foundation, CC BY 3.0 (from Mux's public test stream). Ads: Google's IMA sample ad tags." > README.txt
           git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "TV preview recording (${GITHUB_SHA})"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" media/tv-showcase

@@ -63,6 +63,7 @@ class MainActivity : Activity() {
             override fun onAdCompleted() { record("ad completed") }
             override fun onAdSkipped() { record("ad skipped") }
             override fun onAdError(code: Int, message: String) { record("ad error $code: $message") }
+            override fun onVideoError(code: Int, message: String) { record("video error $code: $message") }
         }
         badge = TextView(this).apply {
             textSize = 15f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); visibility = View.GONE
@@ -128,10 +129,11 @@ class MainActivity : Activity() {
         })
     }
 
-    /** For the tests: the video's position and length, and a seek (not during a break). */
+    /** For the tests: the video's position and length, a seek (not during a break), and how far into its ad a break is. */
     fun contentPosition(): Long = player.player?.contentPosition ?: 0L
     fun contentDuration(): Long = player.player?.contentDuration ?: 0L
     fun seekContent(ms: Long) { player.player?.seekTo(ms) }
+    fun adPosition(): Long = player.player?.let { if (it.isPlayingAd) it.currentPosition else -1L } ?: -1L
 
     private fun record(s: String) {
         events.add(s)
@@ -141,8 +143,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        /** Big Buck Bunny (© Blender Foundation, CC BY 3.0), the public sample Google's own player samples stream. */
-        const val SAMPLE_VIDEO = "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        /** The video Google's own IMA SDK samples play (1:55), public, for its sample ad tags. */
+        const val SAMPLE_VIDEO = "https://storage.googleapis.com/gvabox/media/samples/android.mp4"
         /** Everything the screen heard, for the emulator tests. */
         val events: CopyOnWriteArrayList<String> = CopyOnWriteArrayList()
         /** The same, with when (ms since [started]), for the preview's captions. */

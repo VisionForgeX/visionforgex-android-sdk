@@ -40,6 +40,7 @@ object Samples {
   "g_mid":${ours("single_ad_samples", "\"sample_ct\":\"linear\"", pre = false, mid = 30)},
   "g_post":${ours("single_ad_samples", "\"sample_ct\":\"linear\"", pre = false, post = true)},
   "g_premid_pods":${ours("single_ad_samples", "\"sample_ct\":\"linear\"", pre = true, mid = 30, ads = 2)},
+  "g_midpost":${ours("single_ad_samples", "\"sample_ct\":\"linear\"", pre = false, mid = 30, post = true)},
   "g_break2":{"type":"break","on":true,"unit":"${S}single_ad_samples","size":"640x480","ads":2,"adMaxSec":30,"kv":{"sample_ct":"linear"},"cap":{"minIntervalSec":300}},
   "g_off":{"type":"instream","on":false,"unit":"${S}single_ad_samples"},
   "r_preonly":${rules("vmap_ad_samples", "\"sample_ar\":\"preonly\"")},

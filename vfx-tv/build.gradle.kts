@@ -44,6 +44,8 @@ dependencies {
     api(libs.media3.exoplayer)
     api(libs.media3.ui)
     api(libs.media3.ima)
+    // reads a video's length before it plays, when the app does not give it (the breaks are planned with it)
+    implementation(libs.media3.inspector)
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
