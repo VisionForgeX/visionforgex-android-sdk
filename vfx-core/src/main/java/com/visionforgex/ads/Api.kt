@@ -68,7 +68,11 @@ public class VfxOptions private constructor(
     }
 
     public companion object {
-        /** Google's demo ad units for Ad Manager (they always fill with test ads), as settings. */
+        /**
+         * Google's demo ad units for Ad Manager (they always fill with test ads), as settings. The TV placements (vfx-tv,
+         * 1.9.0) play Google's public sample ad tags: `tv_movie` (breaks the SDK plans: a pre-roll, a mid-roll every 30 s,
+         * a post-roll, two ads each), `tv_rules` (Ad Manager's ad rules: Google's sample VMAP) and `tv_break` (a break on its own).
+         */
         public val GOOGLE_DEMO_SETTINGS: String = """{"v":1,"ttl":86400,"app":{"enabled":true,"test":true,"reason":""},
  "global":{"fullGapSec":10,"sessionTimeoutSec":1800,"log":"debug"},
  "consent":{"ump":false,"child":false,"underAge":false,"rating":""},
@@ -83,7 +87,12 @@ public class VfxOptions private constructor(
   "app_open":{"format":"app_open","on":true,"unit":"/21775744923/example/app-open","preload":true,"expiryMin":235,"autoShow":true,"cap":{"minIntervalSec":60}},
   "native":{"format":"native","on":true,"unit":"/21775744923/example/native","preload":true,"expiryMin":55,"template":"medium"},
   "native_small":{"format":"native","on":true,"unit":"/21775744923/example/native","preload":false,"expiryMin":55,"template":"small"}
- }}"""
+ },
+ "tv":{"vast":"https://pubads.g.doubleclick.net/gampad/ads","msid":"","an":"","url":"","placements":{
+  "tv_movie":{"type":"instream","on":true,"unit":"/21775744923/external/single_ad_samples","size":"640x480","preroll":true,"midEverySec":30,"postroll":true,"ads":2,"adMaxSec":30,"kv":{"sample_ct":"linear"}},
+  "tv_rules":{"type":"instream","on":true,"rules":true,"unit":"/21775744923/external/vmap_ad_samples","size":"640x480","cmsid":"496","vid":"short_onecue","kv":{"sample_ar":"premidpostpod"}},
+  "tv_break":{"type":"break","on":true,"unit":"/21775744923/external/single_ad_samples","size":"640x480","ads":1,"adMaxSec":30,"kv":{"sample_ct":"linear"},"cap":{"minIntervalSec":0}}
+ }}}"""
         public const val DEFAULT_BASE_URL: String = "https://apps.visionforgex.com"
         @JvmStatic public fun defaults(): VfxOptions = Builder().build()
     }

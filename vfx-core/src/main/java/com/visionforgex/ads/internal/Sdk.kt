@@ -40,7 +40,7 @@ internal class Sdk(
     override val engine: AdEngine,
     private val store: KeyValueStore = PrefsStore(app.getSharedPreferences("visionforgex", Context.MODE_PRIVATE)),
     private val clock: () -> Long = System::currentTimeMillis,
-) : SlotEnv {
+) : SlotEnv, TvEnv {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "visionforgex-io").apply { isDaemon = true } }
     override val pacer = Pacer(store, clock)
@@ -77,6 +77,11 @@ internal class Sdk(
     private var coldStartAt = clock()
     private val appKv = LinkedHashMap<String, String>()
     override var fullScreenShowing = false
+    /** The TV side (vfx-tv, SDK 1.9.0). */
+    val tv: SdkTv by lazy { SdkTv(this) }
+    /** The app muted the SDK's ads (`VisionForgeX.setMuted`). */
+    @Volatile var muted = false
+    @Volatile private var tvId: TvDeviceId? = null
 
     init {
         VLog.level = options.logLevel ?: VfxLogLevel.WARN
@@ -139,6 +144,7 @@ internal class Sdk(
         if (sessionId.isNotEmpty() && !sesSent) sendSession()   // the first settings of an install arrive after its session began
         syncWeb()
         refreshAdId()
+        if (c.tv != null && tvId == null) refreshTvId()
         if (c.ltvOn) try { TrafficSource.readReferrerOnce(app, store) } catch (_: Throwable) {}
         scheduleFlush()
     }
@@ -154,6 +160,42 @@ internal class Sdk(
             adid = AdIdRules.allowed(true, c.child, c.underAge, gdpr?.let { it == 1 }, (all["IABTCF_PurposeConsents"] as? String) ?: "", r?.second ?: true, r?.first)
         }
     }
+
+    /**
+     * The advertising ID TV ad requests carry (Google's rdid, idtype, is_lat), read once off the main thread: Fire TV's
+     * own (Amazon's settings, `afai`), else Google's through Google Play services (`adid`). Whether it may be sent is
+     * decided per request (never for a child or an under-age user; the limit-ad-tracking choice always goes with it).
+     */
+    private fun refreshTvId() {
+        io.execute {
+            tvId = try {
+                if (app.packageManager.hasSystemFeature("amazon.hardware.fire_tv")) {
+                    val cr = app.contentResolver
+                    val id = android.provider.Settings.Secure.getString(cr, "advertising_id") ?: ""
+                    val lat = android.provider.Settings.Secure.getInt(cr, "limit_ad_tracking", 0) != 0
+                    if (TV_UUID.matches(id) && id.any { it != '0' && it != '-' }) TvDeviceId(id.lowercase(), "afai", lat) else null
+                } else AdIdReader.read(app)?.let { (id, lat) -> if (TV_UUID.matches(id) && id.any { it != '0' && it != '-' }) TvDeviceId(id.lowercase(), "adid", lat) else null }
+            } catch (t: Throwable) { null }
+        }
+    }
+    override fun inForeground(): Boolean = started > 0
+    override fun baseKeyValues(): Map<String, String> {
+        val m = LinkedHashMap<String, String>()
+        m.putAll(appKv)
+        config?.kv?.let(m::putAll)
+        config?.ab?.takeIf { it.isNotEmpty() }?.let { m["vfx_ab"] = it.replace(':', '_') }
+        return m
+    }
+    override fun tvEvent(type: String, placement: String, format: String, fields: Map<String, Any?>) {
+        val c = config ?: return
+        if (!c.eventsOn) return
+        events.add(type, mapOf("pl" to placement, "f" to format) + fields)
+        if (events.size() >= c.batch) flushNow()
+    }
+    override fun deviceId(): TvDeviceId? = tvId
+    override fun muted(): Boolean = muted
+    override fun packageName(): String = app.packageName
+    override fun random(): Long = java.util.concurrent.ThreadLocalRandom.current().nextLong()
 
     private fun applyLog(c: Config) {
         if (options.logLevel != null) return
@@ -558,6 +600,7 @@ internal class Sdk(
         const val CONFIG_ETAG = "vfx.config.etag"
         const val CONFIG_AT = "vfx.config.at"
         const val SESSIONS = "vfx.sessions"
+        private val TV_UUID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
     }
 }

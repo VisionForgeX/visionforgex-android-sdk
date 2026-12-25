@@ -48,7 +48,7 @@ public object VisionForgeX {
         if (sdk != null) { listener?.let { l -> whenSettled(l) }; return }
         val engine = findEngine()
         if (engine == null) {
-            VLog.e("No ad engine: add com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads to the app, not vfx-core alone.")
+            VLog.e("No ad engine: add com.github.VisionForgeX.visionforgex-android-sdk:vfx-ads to the app (or vfx-tv for a TV app), not vfx-core alone.")
             listener?.onReady(VfxStatus(false, "no ad engine", false))
             return
         }
@@ -124,7 +124,7 @@ public object VisionForgeX {
     }
 
     /** Mutes video ads (the app's own sound setting). */
-    @JvmStatic public fun setMuted(muted: Boolean) { sdk?.engine?.setMuted(muted) }
+    @JvmStatic public fun setMuted(muted: Boolean) { sdk?.let { it.muted = muted; it.engine.setMuted(muted) } }
 
     /** The SDK's own screen: settings, placements, pacing, recent events, with load and show buttons. For debug builds. */
     @JvmStatic public fun openDebugPanel(context: Context) {
@@ -214,8 +214,9 @@ public object VisionForgeX {
     internal fun resetForTests() { sdk = null; pendingRewardUser = null; pendingTrafficSource = null; ready = false; waiting.clear(); pendingWeb.clear() }
     internal fun startForTests(s: Sdk, current: Activity?) { sdk = s; takePendingWeb(s); pendingRewardUser?.let { (u, c) -> s.setRewardUser(u, c); pendingRewardUser = null }; pendingTrafficSource?.let { (u, c) -> s.setTrafficSource(u, c); pendingTrafficSource = null }; s.addListener { if (it.ready) markReady() }; s.start(current) }
 
-    // an app has one of the two (vfx-ads-nextgen or vfx-ads): Google's two SDKs cannot sit in one app
-    private val ENGINES = listOf("com.visionforgex.ads.nextgen.NextGenEngine", "com.visionforgex.ads.gma.GmaEngine")
+    // an app has one of the two (vfx-ads-nextgen or vfx-ads): Google's two SDKs cannot sit in one app. A TV-only app has
+    // vfx-tv alone (1.9.0), whose engine serves no phone format; an app for phones and TVs has vfx-ads and vfx-tv.
+    private val ENGINES = listOf("com.visionforgex.ads.nextgen.NextGenEngine", "com.visionforgex.ads.gma.GmaEngine", "com.visionforgex.ads.tv.TvEngine")
 }
 
 /** One full-screen placement: `VisionForgeX.interstitial("level_complete")`. */
