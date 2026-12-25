@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.9.0 (25 Dec 2026)
+
+- **Connected TV: a new module, `vfx-tv`, for Android TV and Fire TV** (PROTOCOL.md, "tv"). TV apps earn from video ads
+  in breaks, played through Google's IMA SDK (Google Mobile Ads does not run on TVs) and Media3:
+  - `VfxTvPlayerView`: the app plays its videos in it; the breaks the platform planned play inside (pre-roll, mid-rolls at
+    the platform's spacing or the app's cue points, post-roll; several ads per break as a pod), or Ad Manager's ad rules
+    decide them. `VfxTvContent` (cue points, video ID, length, live), `VfxTvListener`.
+  - `VfxAdBreak.show(activity, placement, listener)`: a break on its own between screens, with the platform's pacing.
+  - What Google asks of connected TV requests (plcmt, vpos/pod/ppos, `dth=5`, the device ID with its type and
+    limit-ad-tracking choice: Fire TV's own from Amazon's settings), never a device ID for children or under-age users;
+    no request while the app is not in front.
+  - A TV-only app adds vfx-tv alone (its engine serves no phone format); an app for phones and TVs keeps vfx-ads or
+    vfx-ads-nextgen and adds vfx-tv. Apps need core library desugaring (Google's IMA SDK).
+  - Google's demo settings (`googleDemoAds()`) gain TV placements on Google's public sample ad tags: `tv_movie`,
+    `tv_rules`, `tv_break`. A TV demo app (`sample-tv`), played on an Android TV emulator in CI.
+  - Nothing changes for phone apps: vfx-core reads the new block only when the platform sends it.
+
 ## 1.8.0 (25 Dec 2026)
 
 - **Prebid for native** (PROTOCOL.md, "prebid"): a native placement the settings give a stored imp is bid for before Google

@@ -75,6 +75,8 @@ internal data class Config(
     val ssvTag: String = "",
     /** Lifetime value (PROTOCOL.md, "ltv"): the app's install time and traffic source in each batch's header; off unless the platform switched it on. */
     val ltvOn: Boolean = false,
+    /** TV ad breaks (PROTOCOL.md, "tv"; SDK 1.9.0), played by vfx-tv; absent unless the platform has TV placements for the app. */
+    val tv: TvSettings? = null,
 )
 
 internal object ConfigParser {
@@ -128,6 +130,7 @@ internal object ConfigParser {
             webPace = o.optJSONObject("web")?.optBoolean("pace", false) == true,
             ltvOn = o.optJSONObject("ltv")?.optBoolean("on", false) == true,
             ssvTag = o.optJSONObject("ssv")?.takeIf { it.optBoolean("on", false) }?.optString("tag")?.takeIf { SSV_TAG.matches(it) } ?: "",
+            tv = TvParser.parse(o.optJSONObject("tv")),
         )
     }
 

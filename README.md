@@ -19,6 +19,8 @@ not in the app.
   requests, fills and shows, so revenue per user is seen as it happens, per placement and country.
 - **Experiments.** The platform splits installs and compares revenue per daily user.
 - **A debug panel** in the app, and Google's ad inspector.
+- **Android TV and Fire TV** (1.9.0, `vfx-tv`): video ad breaks in the app's own videos, or on their own, through Google's
+  IMA SDK, planned on the platform.
 
 What stays private is the platform; this repository holds only what runs in the app.
 [docs/PROTOCOL.md](docs/PROTOCOL.md) describes everything the SDK and the platform say to each other.
@@ -213,6 +215,42 @@ or let the SDK read Google Play's install referrer, which it does by itself when
 library (AppsFlyer, Adjust and Firebase already bring it; otherwise add
 `implementation("com.android.installreferrer:installreferrer:2.2")`). Only the source and campaign names are sent. It all
 starts once lifetime value is switched on for the app on apps.visionforgex.com.
+
+## Android TV and Fire TV (1.9.0)
+
+TV apps earn from video ads in breaks, through Google's IMA SDK (Google Mobile Ads does not run on TVs). Add the TV module
+and core library desugaring (Google's IMA SDK needs it):
+
+```kotlin
+android { compileOptions { isCoreLibraryDesugaringEnabled = true } }
+dependencies {
+    implementation("com.github.VisionForgeX.visionforgex-android-sdk:vfx-tv:1.9.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+```
+
+A TV-only app adds vfx-tv alone; an app for phones and TVs keeps its phone line too. Start the SDK as on phones, then play
+the app's videos in the VisionForgeX player: the breaks set on apps.visionforgex.com (pre-roll, mid-rolls, post-roll, or Ad
+Manager's ad rules) play inside them.
+
+```xml
+<com.visionforgex.ads.tv.VfxTvPlayerView android:id="@+id/player"
+    android:layout_width="match_parent" android:layout_height="match_parent" />
+```
+
+```kotlin
+player.play("tv_movie", VfxTvContent(MediaItem.fromUri(url), videoId = "ep-104", durationMs = 2_640_000))
+
+// a break on its own, between screens (Google counts it as non-in-stream: fewer buyers)
+VfxAdBreak.show(this, "between_shows", object : VfxShowListener {
+    override fun onDismissed() { goOn() }
+    override fun onNotShown(reason: String) { goOn() }
+})
+```
+
+The player pauses when its screen stops and frees itself when it is destroyed. `cuePointsMs` (where mid-rolls may go) and
+`player.listener` (`VfxTvListener`: breaks and ads as they happen) are optional. With `googleDemoAds()` the placements
+`tv_movie`, `tv_rules` and `tv_break` play Google's public sample ads; `sample-tv` is a TV app that runs them.
 
 ## Checking it
 

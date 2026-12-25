@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application>
+        <!-- A break on its own (VfxAdBreak): Google's ads full screen, then back to the app. -->
+        <activity
+            android:name="com.visionforgex.ads.tv.VfxBreakActivity"
+            android:exported="false"
+            android:theme="@style/VfxBreakTheme"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density" />
+    </application>
+</manifest>
