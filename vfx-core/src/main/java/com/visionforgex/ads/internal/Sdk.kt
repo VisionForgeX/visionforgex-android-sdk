@@ -267,6 +267,10 @@ internal class Sdk(
         val c = config
         if (c == null) done(emptyMap()) else prebidRunner.run(c, placement, done)
     }
+    override fun prebidFull(placement: Placement, done: (Prebid.Result?) -> Unit) {
+        val c = config
+        if (c == null) done(null) else prebidRunner.runFull(c, placement, done)
+    }
     private fun prebidDevice(): Prebid.Device {
         val m = app.resources.displayMetrics
         return Prebid.Device("android", Build.VERSION.RELEASE ?: "", Build.MANUFACTURER ?: "", Build.MODEL ?: "", app.resources.configuration.smallestScreenWidthDp >= 600,

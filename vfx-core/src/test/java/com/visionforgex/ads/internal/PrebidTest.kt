@@ -36,7 +36,8 @@ class PrebidTest {
         assertEquals("1.7.0: rewarded is bid for", "vfx-a1-rewarded", c.placements["rew"]!!.prebidImp)
         assertEquals("1.7.0: rewarded interstitial too", "vfx-a1-rewarded_interstitial", c.placements["rwi"]!!.prebidImp)
         assertEquals("1.7.0: app open too", "vfx-a1-app_open", c.placements["open"]!!.prebidImp)
-        assertEquals("native is never given an imp in this version, whatever the settings say (the SDK cannot draw a Prebid native ad yet)", "", c.placements["nat"]!!.prebidImp)
+        assertEquals("1.8.0: native is read too (used only when the block names the Prebid native format)", "vfx-a1-native", c.placements["nat"]!!.prebidImp)
+        assertEquals("no format in the block: native is not bid for", "", c.prebid!!.nativeFormat)
         assertEquals("", c.placements["plain"]!!.prebidImp)
     }
 

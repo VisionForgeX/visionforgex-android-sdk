@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 (25 Dec 2026)
+
+- **Prebid for native** (PROTOCOL.md, "prebid"): a native placement the settings give a stored imp is bid for before Google
+  is asked, when the platform's Prebid block names its Prebid native format (`nativeFormat`). The winner's `hb_*` keys go
+  on the Google request, which then also accepts that custom native format. If Ad Manager picks the Prebid line item, the
+  SDK draws the winning bid itself (OpenRTB Native 1.2: title, main image, icon, description, sponsor, button) in the
+  placement's layout, with the "Ad" badge and the bid's privacy link; otherwise Google's native ad is drawn as before.
+  The impression counts once half the ad has been on screen for a second (the bid's trackers are called and Ad Manager
+  is told); a tap opens the bid's link (web or store only) and calls its click trackers. Both engines (Google Mobile Ads
+  25 and the Next-Gen SDK). New in the engine interface: `EngineRequest.customFormatId`, `NativeLoadCallback.onCustomLoaded`
+  and `EngineCustomNativeAd` (for engines only; apps use nothing new). Without the platform's Prebid block, or without its
+  native format, nothing changes.
+
 ## 1.7.0 (24 Dec 2026)
 
 - **Prebid for rewarded, rewarded interstitial and app open** (PROTOCOL.md, "prebid"): a placement of these formats that
